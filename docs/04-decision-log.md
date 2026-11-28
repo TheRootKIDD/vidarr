@@ -2969,6 +2969,13 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-11-29 (00:00) — `206` L5d-segmean `small` seed 1 done: 3.0864 → comparator pair `205`/`206` = 3.0885, −0.0010 vs `134`/`135` (0.4σ): I33 not measurable at `small`; `207` L5h $j_b$ = 1 seed 0 running
+- **`206-l5d-segmean-small-s1`** (ADR-077 §1) ended 23:41 Nov 28, exit 0: **3.0864**, −0.0032 vs `135` (1.1σ), +0.0147 vs `133`. 33.7 k tok/s, 20.84 h, 3.89 GiB, `n_thermal` 0 of 476.
+- **Pair `205`/`206` = 3.0885** (3.0906 / 3.0864). Δ vs the old L5d pair `134`/`135` (3.0896, summed aux) = **−0.0010 (0.4σ)**; per seed +0.0011 and −0.0032. I33's confound is not measurable at `small` (bound ≈ 2σ = 0.006), as at `screen` (−0.0034). No old verdict is rewritten (ADR-077 §1).
+- vs the L5 pair `132`/`133`: +0.0138 (+0.45 %); the old pair was +0.0148 (+0.48 %). H15a's *supported* stands, not re-read.
+- **3.0885 is now the comparator** for `207`/`208` (ADR-077 §3: H20 supported ≤ +0.0540, weakened > +0.0658, beats L5d < −0.0119) and `209`/`210` (ADR-078 §3: H21 supported ≤ +0.0241, weakened > +0.0359).
+- `queue_small_13` started **`207-l5h-jb1-small-s0`** at 23:41 (33.2 k tok/s at step 10; ETA ≈ 20:35 Nov 29), then `208`–`212`, then `queue_small_14`.
+
 ### 2026-11-28 (04:00) — `205` L5d-segmean `small` seed 0 done: 3.0906, +0.0011 vs `134` (0.4σ; per-seed, provisional); `206` running
 - **`205-l5d-segmean-small-s0`** (ADR-077 §1, comparator) ended 02:51, exit 0: **3.0906**, **+0.0011 vs `134`** (same seed, summed aux; 0.4σ) → I33's confound not measurable at `small` on this seed (`screen`: −0.0034). +0.0129 vs `132`. 33.6 k tok/s, 20.83 h, 3.89 GiB, `n_thermal` 0 of 476.
 - **No verdict:** the run is a comparator; ADR-077 §3 / ADR-078 §3 read pair means after `206`.
