@@ -2969,6 +2969,12 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-11-29 (21:00) — `207` L5h $j_b$ = 1 `small` seed 0 done: 3.0768, −0.0138 vs `205` (4.7σ), −0.0117 vs the comparator pair; per-seed and provisional (H20 inside "supported"); `208` running
+- **`207-l5h-jb1-small-s0`** (ADR-077) ended 20:29, exit 0: **3.0768**. vs `205` (same seed, L5d-segmean) **−0.0138 (4.7σ)**; vs the comparator pair 3.0885 −0.0117 (3.9σ); vs `132` −0.0010; vs the L5 pair +0.0021. 33.7 k tok/s (1.00× `205`), 20.80 h, 3.90 GiB, `n_thermal` 0 of 476.
+- The `screen` gain (−0.0150, `184` vs `162`) carries to 2.5 B on this seed. Lead over L5d peaks at −0.019 near step 1500 and ends at −0.014, narrowing slowly; level with L5 at the end.
+- **Per-seed and provisional.** ADR-077 §3 reads pair means: supported ≤ +0.0540 (this seed is 0.066 inside it). "Beats L5d at two seeds" needs the pair ≤ 3.0766, i.e. `208` ≤ 3.0764.
+- `queue_small_13` started **`208-l5h-jb1-small-s1`** at 20:29 (33.6 k tok/s; ETA ≈ 17:20 Nov 30), then `209`–`212`, then `queue_small_14`.
+
 ### 2026-11-29 (00:00) — `206` L5d-segmean `small` seed 1 done: 3.0864 → comparator pair `205`/`206` = 3.0885, −0.0010 vs `134`/`135` (0.4σ): I33 not measurable at `small`; `207` L5h $j_b$ = 1 seed 0 running
 - **`206-l5d-segmean-small-s1`** (ADR-077 §1) ended 23:41 Nov 28, exit 0: **3.0864**, −0.0032 vs `135` (1.1σ), +0.0147 vs `133`. 33.7 k tok/s, 20.84 h, 3.89 GiB, `n_thermal` 0 of 476.
 - **Pair `205`/`206` = 3.0885** (3.0906 / 3.0864). Δ vs the old L5d pair `134`/`135` (3.0896, summed aux) = **−0.0010 (0.4σ)**; per seed +0.0011 and −0.0032. I33's confound is not measurable at `small` (bound ≈ 2σ = 0.006), as at `screen` (−0.0034). No old verdict is rewritten (ADR-077 §1).
