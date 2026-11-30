@@ -2088,6 +2088,14 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
     - (c) stop at `screen`: H24's first clause stays supported at one seed, with the shrinking lead recorded.
   - **Recommendation:** (a). The `screen` lead halved over 1 B tokens, so `small` is where H24 is decided, and the updater is 24 % of the step. ADR-065's second test only after the pair.
   - **State:** nothing queued; `queue_small_13` and `queue_small_14` run until ≈ Dec 7–8 and no code may land on main before then.
+- **I47** *(2026-11-30, `207`/`208`)* **L5h $j_b$ = 1 is supported at `small` and beats L5d; ADR-062 (bridged $\mathcal{G}$ as the default) is now the user's to decide.** The pair is 3.0755, −0.0130 vs the L5d-segmean pair (4.4σ), level with the L5 pair (+0.0007). ADR-077 §4 puts ADR-062 to the user with $j_b$ = 1 (its text says $r/2$).
+  - **Options (each by ADR):**
+    - (a) accept ADR-062 amended to $j_b$ = 1: later L5d-family arms build on L5h. Existing L5d-family results keep their L5d comparators;
+    - (b) leave ADR-062 proposed until the 8 k end is measured (an L5h-8k run beside `158`/`159`'s shape, ≈ 24 h per run, own ADR);
+    - (c) both: accept at 2 k now and schedule the 8 k run.
+  - **Recommendation:** (c). The loss clause has 0.067 of room at 2 k and two seeds agree; H20 as written covers 8 k, which is untested, and L5d's own cost was read there (`158`/`159`).
+  - **State:** nothing queued; the copy and position-bucket evals for `205`–`208` run after `210`. No code may land on main before `queue_small_14` ends (≈ Dec 7–8).
+
 
 ## Session log
 
@@ -2968,6 +2976,14 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-11-30 (18:00) — `208` L5h $j_b$ = 1 `small` seed 1 done: 3.0741 → L5h pair 3.0755, −0.0130 vs the L5d-segmean pair (4.4σ) → H20's loss clause supported at two seeds, "beats L5d at two seeds"; I47 opened (ADR-062); `209` L5g running
+- **`208-l5h-jb1-small-s1`** (ADR-077) ended 17:18, exit 0: **3.0741**, −0.0123 vs `206` (4.1σ), +0.0024 vs `133`. 33.7 k tok/s, 20.80 h, 3.90 GiB, `n_thermal` 0 of 476.
+- **L5h pair `207`/`208` = 3.0755** (3.0768 / 3.0741). Δ vs the comparator pair `205`/`206` (3.0885) = **−0.0130 (4.4σ, −0.42 %)**.
+- **ADR-077 §3:** loss clause *supported* (Δ ≤ +0.0540, with 0.067 of room); Δ < −0.0119 → **"beats L5d at two seeds"** (0.0011 past the line; each seed past 4σ on its own). vs the L5 pair +0.0007: L5d's cost against L5 is recovered.
+- `screen` was −0.0150; the lead narrows slowly (−0.019 at 1 B → −0.013 at 2.5 B). Prefill 0.34× at 2 k is arithmetic. The ADR-066 §2 evals run in the queue's probe stage after `210`.
+- **Consequence (ADR-077 §4):** ADR-062 goes to the user with $j_b$ = 1; H20's 8 k end needs a further ADR. Opened as **I47**; nothing queued, no default changed.
+- `queue_small_13` started **`209-l5g-fsss-small-s0`** at 17:18 (31.3 k tok/s, 3.94 GiB; ETA ≈ 15:40 Dec 1), then `210`, probes, `211`/`212`, then `queue_small_14`.
 
 ### 2026-11-29 (21:00) — `207` L5h $j_b$ = 1 `small` seed 0 done: 3.0768, −0.0138 vs `205` (4.7σ), −0.0117 vs the comparator pair; per-seed and provisional (H20 inside "supported"); `208` running
 - **`207-l5h-jb1-small-s0`** (ADR-077) ended 20:29, exit 0: **3.0768**. vs `205` (same seed, L5d-segmean) **−0.0138 (4.7σ)**; vs the comparator pair 3.0885 −0.0117 (3.9σ); vs `132` −0.0010; vs the L5 pair +0.0021. 33.7 k tok/s (1.00× `205`), 20.80 h, 3.90 GiB, `n_thermal` 0 of 476.
