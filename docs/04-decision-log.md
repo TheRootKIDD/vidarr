@@ -2977,6 +2977,12 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-12-01 (16:00) — `209` L5g `[F,S,S,S] × 2` `small` seed 0 done: 3.0899, −0.0008 vs `205` (0.3σ), +0.0014 vs the comparator pair; per-seed and provisional (H21 inside "supported"); `210` running
+- **`209-l5g-fsss-small-s0`** (ADR-078) ended 15:38, exit 0: **3.0899**. vs `205` (same seed, L5d-segmean) **−0.0008 (0.3σ)**; vs the comparator pair 3.0885 +0.0014 (0.5σ); vs `132` +0.0121. 31.4 k tok/s (0.934× `205`: the reference masks, skips nothing), 22.34 h, 3.94 GiB, `n_thermal` 0 of 476.
+- The `screen` cost (+0.0032, `194` vs `162`) did not grow with tokens on this seed: the arm starts 0.006 ahead of `205` and from step 2000 the gap is flat at −0.001.
+- **Per-seed and provisional.** ADR-078 §3 reads pair means: supported ≤ +0.0241 (this seed is 0.023 inside it), weakened > +0.0359. *Supported* needs `210` ≤ 3.1353. Reads 0.31× at position 2048 is arithmetic.
+- `queue_small_13` started **`210-l5g-fsss-small-s1`** at 15:38 (ETA ≈ 14:00 Dec 2), then the probes (`post_queue_small13/`), `211`/`212`, then `queue_small_14`.
+
 ### 2026-11-30 (18:00) — `208` L5h $j_b$ = 1 `small` seed 1 done: 3.0741 → L5h pair 3.0755, −0.0130 vs the L5d-segmean pair (4.4σ) → H20's loss clause supported at two seeds, "beats L5d at two seeds"; I47 opened (ADR-062); `209` L5g running
 - **`208-l5h-jb1-small-s1`** (ADR-077) ended 17:18, exit 0: **3.0741**, −0.0123 vs `206` (4.1σ), +0.0024 vs `133`. 33.7 k tok/s, 20.80 h, 3.90 GiB, `n_thermal` 0 of 476.
 - **L5h pair `207`/`208` = 3.0755** (3.0768 / 3.0741). Δ vs the comparator pair `205`/`206` (3.0885) = **−0.0130 (4.4σ, −0.42 %)**.
