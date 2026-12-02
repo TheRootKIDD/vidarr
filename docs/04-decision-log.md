@@ -1844,10 +1844,76 @@ Not chosen: running the pair ahead of ADR-077 to 079's pairs. They were accepted
 
 Consequences: `03`'s H25 and L5f rows take the pair. Bears on H25, H6, ADR-072, ADR-031; next free ladder id becomes 215.
 
+### ADR-085 — I47: ADR-062 is accepted, amended to $j_b$ = 1 — the L5d family's global cache is bridged from the first iteration; scope 2 k until the 8 k run reads
+2026-12-02 · accepted (the user's decision: "Go with your recommendations and queue them", on I46, I47 and I48; I47's recommendation (c), first half)
+Context: `207`/`208` (ADR-077). The L5h $j_b$ = 1 pair is 3.0755, −0.0130 vs the L5d-segmean pair (4.4σ) and +0.0007 vs the L5 pair: H20's loss clause is supported at two seeds and the pair beats L5d. At `screen` $j_b$ = 1 and 2 were equal and 4 was worse (`184`–`186`); the untied control `187` showed the gain is the early source. ADR-062 as proposed said $j_b = r/2$. ADR-077 §4 put it to the user with $j_b$ = 1.
+
+Decision:
+1. **ADR-062 is accepted with $j_b$ = 1** in place of $r/2$. In the L5d family, $\mathcal{G}$'s entry for a token is built from its state after iteration 1, through the bridge projections $W_K^b$, $W_V^b$ and their norm (`global_source: bridged`, `bridge_iteration: 1`; ADR-067 as built). One entry per token, as ADR-021.
+2. **What "default" means here.** `01 §4.3` names the bridged source as the design's global source. A new L5d-family arm is built on L5h $j_b$ = 1 and compared against the L5h pair `207`/`208` (3.0755). The `L5d` preset and every finished result keep their own comparators; nothing is re-read.
+3. **Scope.** The evidence is at 2 k context. H20 as written covers 2 k–8 k: the 8 k end is ADR-086's. If ADR-086 reads *weakened* at 8 k, this ADR is reopened.
+4. **Not decided here.** The prefill saving (0.34× of L5d's compute per prompt token at 2 k) stays arithmetic until S5 runs a prefill path that exits at $j_b$. ADR-024's option (b) with $j_b$ is that path and stays proposed.
+
+Not chosen: (b) alone, leaving ADR-062 proposed until 8 k is measured. Two seeds agree with 0.067 of room under the loss clause, and a later arm built on L5d would carry a known 0.013 deficit.
+
+Consequences: `01 §4.3` updated; ADR-062 leaves the proposed list; I47 closes. No code changes (the preset `L5h-jb1` exists). Bears on H20; touches ADR-021, ADR-024, ADR-062, ADR-067, ADR-077.
+
+### ADR-086 — I47/I48: three 8 k-trained runs read H20's 8 k end and the L5g schedule on L5h at 8 k: `215` L5d-segmean-8k, `216` L5h-8k, `217` L5h-8k with `[F,S,S,S] × 2`; rig `056`
+2026-12-02 · accepted (the user's decision: "Go with your recommendations and queue them", on I46, I47 and I48; I47's recommendation (c), second half, and I48's recommendation: the schedule stays an S6 input, its 8 k test is folded into this run set)
+Context:
+- H20 covers 2 k–8 k; only 2 k is measured (ADR-085). L5d's own cost was read at 8 k by `158`/`159` (ADR-037): 3.3359 / 3.3611.
+- H21 is supported at 2 k on L5d (`209`/`210`, −0.0002). At 2 k, $K_{sel}$ = 128 is a twelfth of the global range or more; at 8 k it is a sixtieth, and the reads saving is largest there. The schedule and the bridged source have not been combined.
+- **The comparator problem again.** `159` predates ADR-038: its router auxiliary loss is summed over 16 segments (I33). At `screen` and `small` the 4× sum at 2 k was not measurable; 16× is unmeasured. So the 8 k comparator is re-run with `segment_aux: mean`.
+- 2 k checkpoints do not extrapolate past 2 k (2026-10-10), so these are trained at 8 k, as ADR-037.
+
+Decision:
+1. **Runs**, all `screen` (1.0 B tokens), seed 0, context 8192, micro-batch 1 × accumulation 16, $d_{ff}$ pinned at 896 (ADR-037's amendment), θ 10 k:
+   - `215-l5d-segmean-8k-screen`: `L5d` (today's preset: `segment_aux: mean`). The comparator.
+   - `216-l5h-jb1-8k-screen`: `L5h-jb1`.
+   - `217-l5h-jb1-fsss-8k-screen`: `L5h-jb1` with `attention.schedule: [F,S,S,S,F,S,S,S]`, `k_sel: 128`. $K_{sel}$ is not scaled with the context: that is the test.
+2. **Rig `056-ctx8k-embla-sizing`** first (GPUs idle): three optimiser steps of each arm. Gate: ≤ 10 GB per GPU for every arm; otherwise none of the three runs and the queue says so. Tokens/s are recorded and set the wall-clock.
+3. **Reading** (ADR-066 §1's rule for one seed; σ = 0.0030, $L_{ref}$(`screen`) = 3.3358):
+   - **H20 at 8 k:** $\Delta$(`216` − `215`) against $T$ = 2 % = 0.0667. $\Delta > T + 2σ$ = 0.0726 *weakens* H20's 8 k end and reopens ADR-085. $\Delta \le T + 2σ$: the loss clause is met at 8 k at one seed (as `184`–`186` were read at 2 k). $\Delta < -4σ$ = −0.0119: L5h beats L5d at 8 k.
+   - **H21 at 8 k, on L5h:** $\Delta$(`217` − `216`) against $T$ = 1 % = 0.0334. $\Delta > T + 2σ$ = 0.0393 *weakens* H21 at 8 k; otherwise the clause is met at one seed. The reads are $(2\lvert\mathcal{G}\rvert + 6 K_{sel}) / 8\lvert\mathcal{G}\rvert$ = 0.26× of the full schedule's at the last segment, by arithmetic.
+   - **Reported beside them:** $\Delta$(`215` − `159`) as I33's size at 8 k (no old verdict is rewritten; if $\lvert\Delta\rvert > 4σ$ that is recorded as a question); $\Delta$(`215` − `158`) as H15a's 8 k cost with a clean comparator; `216` and `217` against `158`.
+   - **Evals** (GPU, after the runs): `eval_context` at 8192 by bucket on all three; `probe_ksel` {64, 128, 256, 512} on `217`; the copy probe on all three.
+4. **What follows.** Both met: the schedule on L5h is the candidate global-attention configuration for S6 and for an 8 k `small`-budget confirmation, each by its own ADR. H21 weakened at 8 k: the schedule stays a 2 k result and $K_{sel}$ must scale with context (a new arm, by ADR). No ladder default changes from this ADR.
+5. **Cost and the node-day rule.** `159` took 25.4 h; `216` should match it and `217` is ≈ 7 % slower (masking): ≈ 78 h in all. Each run is 1–3 h over `06`'s one-node-day line; the finished `screen`s of the same arms at 2 k (`162`, `184`, `194`) and `159` at 8 k are the precedent, and the excess is allowed for these three runs.
+6. **Queue.** `/mnt/nvme/queue_screen_28.sh` behind `queue_small_14`: merge `l8e-updater` (ADR-087), gate, rig `055` (ADR-087), rig `056`, `215`, `216`, `217`, the evals.
+
+Not chosen: a `small` pair of the schedule on L5h at 2 k (I48 (b), ≈ 45 h): both parts are settled at 2 k and their combination is tested here where it matters more. An L5g-on-L5d arm at 8 k: a fourth run (≈ 27 h) that separates the schedule from the bridge at 8 k; it is added only if `217` weakens.
+
+Consequences: I47 and I48 close; `03` H20, H21, L5h, L5g rows updated; next free ladder id 218 after these, rig id 057. Bears on H20, H21, H15a, I33; touches ADR-037, ADR-038, ADR-070, ADR-078, ADR-085.
+
+### ADR-087 — I46: L8e's host update is partitioned across the DDP ranks; rig `055` repeats ADR-071 §4's gate; the `small` pair `218`/`219` runs only if it passes
+2026-12-02 · accepted (the user's decision: "Go with your recommendations and queue them", on I46, I47 and I48; I46's recommendation (a))
+Context: `197` (ADR-083) beat `110` by 26σ at `screen`, with the lead halving over 1 B tokens. ADR-083 §3 holds the `small` pair until the host update is cheaper and rig `052` is repeated. In `197` the one-process lazy sparse Adam was 23.8 % of the step and the scatter 5.4 %; rig `052`: 4.05 s + 0.92 s of a 6.55 s overhead on L5's 10.87 s, against a gate of +2.72 s. To pass, update and scatter together must fall from ≈ 5.0 s to ≈ 1.1 s if the remainder (gathers, copies, $W_e$: 1.58 s) is unchanged.
+
+Decision:
+1. **The updater (ADR-071 §3 amended).** The table, master weights and moments stay in shared host memory, one copy. After the step's barrier, **every rank applies lazy sparse Adam to the touched rows it owns** (`row mod world == rank`). The owners' row sets are disjoint, so the four updates run at once.
+   - Each rank sorts its row gradients by owner and copies them straight from the GPU into its own shared-memory exchange buffer; the owners read slices of those buffers. The per-step `torch.save` / `torch.load` of ≈ 2 GB is gone.
+   - The Adam arithmetic runs in blocks of 1024 rows, so only the gathers and scatters touch DRAM.
+   - **The update rule and the order of every sum are unchanged**: a unit test holds the four-rank result bit-equal to ADR-071's one-process updater over three steps. `197` therefore stays the `screen` result of this arm.
+   - No staleness, as before: no rank gathers until every owner has finished.
+2. **Rig `055-l8e-updater-sizing`** (GPUs idle): rig `052`'s method unchanged, 6-step DDP smokes of L5 and L8e at the merged commit. **Gate: ADR-071 §4's, unchanged**: L8e's median step ≤ 1.25× L5's and ≤ 10 GB per GPU. The update and scatter timers are reported as before.
+3. **If the gate passes:** `218-l8e-small-s0`, `219-l8e-small-s1`. `197`'s config, 2.5 B tokens, seeds 0 / 1; comparator the L5 pair `132`/`133` = 3.0748. Peak host RAM is sampled once a minute beside each run.
+4. **If the gate fails:** the pair does not run and nothing is waived. The queue logs the numbers, and I46's remaining options (waive again / stop at `screen`) return to the user with them.
+5. **Reading** (pair means, σ = 0.0030; H24's first clause is an improvement of more than 4σ = 0.0119), $\Delta$ = L8e pair − L5 pair:
+   - *supported* if $\Delta \le -4σ - 2σ$ = **−0.0178**; *weakened* if $\Delta > -4σ + 2σ$ = **−0.0059**; silent between.
+   - **Beside it:** the share of the L5–L1 gap closed (0.1909 at `small`; 60 % at `screen`); whether the lead keeps shrinking with tokens (−0.171 at step 100 → −0.077 at 1 B); wiki-lead with covered splits on both seeds and the pair compare against `132`/`133` (reported; no H17 verdict is taken from L8e, as with `197`); the table's 1.61 B parameters, not matched; step-time shares.
+   - The first seed alone is per-seed and provisional.
+6. **What follows.** Supported: ADR-065's second test (L8e + L8b-pv against `178`/`179`) by its own ADR. Not here.
+7. **Queue.** The code is on branch `l8e-updater` (worktree `../vidarr-l8e`), not merged by hand: `queue_screen_28` merges it after `queue_small_14`, gates on ruff + the unit suite, and runs rig `055`. `/mnt/nvme/queue_small_15.sh` waits for `queue_screen_28` and runs the pair if rig `055` passed.
+8. **Cost.** At the gate's limit a step is 13.6 s: ≤ 18 h per seed, ≤ 36 h for the pair, plus ≈ 30 min of evals.
+
+Not chosen: Adam on the GPU for the touched rows: the state would still be gathered from and scattered to host memory each step, which is the memory traffic that dominates, and it adds ≈ 1.3 GB of transients per card. A GPU-resident table sharded over the four cards: ≈ 9.4 GiB per card against the 10 GB line, and no longer P16's host placement. Waiving the gate for the pair (I46 (b)): ≈ 17 h of extra wall-clock that a code change may remove.
+
+Consequences: `scripts/train/engram_host.py` and one test change on the branch; `/dev/shm` gains ≈ 0.8 GB per rank of exchange buffers. I46 closes (it reopens on a failed gate, §4). ADR-083 §3 is satisfied by §1–§2 if the gate passes. Bears on H24, P16; touches ADR-065, ADR-071, ADR-083.
+
 ## Proposed / pending
 - **ADR-028** — Unit model revisions from the author's hardware document (`docs/07 §4`): (a) two compute classes per chip — an FF core with a large array ($s_{min,ff}$ = 256–1024) and attention cores with small arrays ($s_{min,attn}$ ≈ 64), hence $\phi_{ff}$, $\phi_{attn}$ as separate scenario inputs; (b) the tile floor is a *row* floor, $N$ = $M$ × (LHS bw / RHS bw) rows per weight tile, with each token contributing 1 + $m$ rows under $m$-token speculation — the scheduler's queues count rows; (c) the reduce leg of the local fabric carries ≥ 16-bit partial sums: `02 §2` traffic becomes $b d\, b_{act} + b d\, b_{sum}$, $b_{sum}$ ≥ 2; (d) full pipelining inside the unit doubles tokens in flight and per-token latency — the Little's-law budget $Z$ of `02 §5.5` carries the factor; (e) router-based unit fabrics are ≤ 50 % link-efficient (avg. 2 hops), torus collectives 100 %: `02 §1`'s "switch" option is not equivalent to a torus; (f) the asymmetric 4×4×4 torus all-gather costs ≈ 3X/(8B) vs ≈ X/(2B) on a flat ring (our derivation from the author's algorithm) — the number S1/S3 must reproduce; (g) the failure domain is the 4-chip ring board, and a failed rail port is bypassed through torus neighbours at ¼ load (`02 §11`); (h) the replica-rounding utilisation floor $\ell / \lceil \ell \rceil$ reported beside the Little's-law model in S4. Also fills `note64.yaml` with the sourced ratios of `docs/07 §6`; absolute $\phi$, $\beta_C$, $\lambda_C$, $\nu_C$ stay placeholders (I4). Bears on H1, H5, H8, H9, H10, H11, H16; changes `02 §1, §2, §5, §11`.
 - **ADR-024** — Parallel prefill mode for long prompts (the author's "less effective mode"): (a) all segments at once with local attention only, global cache filled afterwards from context-poor final vectors; (b) pipelined segments, segment $k+1$ at iteration $j$ attending globally to segment $k$'s iteration-$j$ caches (transient per-iteration global cache during prefill, in-flight depth up to $r$ segments). Both are inference-time modes of a sequentially trained model; E-Q12 evaluates both against sequential prefill on continuation loss and TTFT (S5). If both degrade, a mixed-mode training variant becomes a later ladder step.
-- **ADR-062** *(proposed 2026-11-18, Embla 1 follow-ups `03 §2.1`; the handoff's "ADR-026")* — **Global cache source: bridged from iteration $j_b$.** If H20 holds at `small`, $\mathcal{G}$ is built from $c^{(j_b)}$ through separate bridge projections, with default $j_b = r/2$. That supersedes "final vector" as ADR-021's default while keeping one entry per token. Results decide (L5h, S5). Touches ADR-021, ADR-024 (option b with $j_b$ is the bridged prefill mode), `01 §4.3`, `02 §6`.
+- ~~**ADR-062**~~ *(proposed 2026-11-18, Embla 1 follow-ups `03 §2.1`; the handoff's "ADR-026"; **accepted 2026-12-02 by ADR-085, amended to $j_b$ = 1, scope 2 k until ADR-086 reads**)* — **Global cache source: bridged from iteration $j_b$.** If H20 holds at `small`, $\mathcal{G}$ is built from $c^{(j_b)}$ through separate bridge projections, with default $j_b = r/2$. That supersedes "final vector" as ADR-021's default while keeping one entry per token. Results decide (L5h, S5). Touches ADR-021, ADR-024 (option b with $j_b$ is the bridged prefill mode), `01 §4.3`, `02 §6`.
 - ~~**ADR-063**~~ *(proposed 2026-11-18; **withdrawn 2026-11-25 by ADR-082**: H22 weakened at `screen`)* — **Positional encoding: RoPE in the local range only, NoPE on $\mathcal{G}$**, if H22 holds (L5d-nope). *Changed at merge:* the handoff also had this ADR "make ADR-008's two-branch combination the default". NoPE does not need two branches; only L9-relu2's ReLU² normaliser does. So that consequence moves to L9-relu2, which needs ADR-008 amended for its variant before it runs. ADR-008 (one softmax, accepted 2026-10-29) is unaffected by this ADR. Touches `01 §4.3`, `§6`.
 - **ADR-064** *(proposed 2026-11-18; the handoff's "ADR-028")* — **Router balancing: EQB per step replaces ADR-004's bias update** if H26 holds (E-router-EQB at $N_e$ = 8 and 128); EQB per iteration is recorded as rejected, with its per-iteration histogram evidence. Touches ADR-004, `01 §4.4`.
 - **ADR-065** *(proposed 2026-11-18; the handoff's "ADR-029", **restated at merge**)* — **Knowledge-memory baseline.** The handoff's rule, that L8 (product-key memory) must beat L8e (engram) at matched parameters to stay in the design, has no L8 arm left: ADR-057 closed it at `screen`, and H17's live arm is L8b-pv (retrieval from a frozen table, with no learned memory parameters to match). Restated as two tests:
@@ -2081,14 +2147,14 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **Recommendation:** (a). The gate guarded against a run too slow to be worth its place; at `screen` the price is 3.5 h once, and it tests H24 as specified. If `197` then beats `110` by > 4σ and a `small` pair follows, do (c) before the pair. Where `197` goes (before or after `queue_small_13`) is part of the same call.
   - **State of the chain:** `queue_screen_24` was released by hand at 16:43 (an annotated `QUEUE DONE` line in `queue_screen_23.log`; it does not depend on `197`), so `198`, the QAT runs, rig `054` and `queue_small_13` proceed. `197`'s wiki-lead evals and compare did not run.
 
-- **I46** *(2026-11-27, `197`)* **L8e beat `110` by 26σ at `screen`; its `small` pair is held by ADR-083 §3.** ADR-071 §6 and ADR-031 call for a `small` pair (H24's first clause) and, by its own ADR, ADR-065's second test (L8e + L8b-pv against `178`/`179`). ADR-083 §3 forbids queueing the pair until the host update is made cheaper and rig `052` is repeated.
+- **I46** *(2026-11-27, `197`; **closed 2026-12-02 by ADR-087: option (a) — rank-partitioned host updater on branch `l8e-updater`, rig `055` repeats the gate, pair `218`/`219` only if it passes; reopens on a failed gate**)* **L8e beat `110` by 26σ at `screen`; its `small` pair is held by ADR-083 §3.** ADR-071 §6 and ADR-031 call for a `small` pair (H24's first clause) and, by its own ADR, ADR-065's second test (L8e + L8b-pv against `178`/`179`). ADR-083 §3 forbids queueing the pair until the host update is made cheaper and rig `052` is repeated.
   - **Options (each by ADR):**
     - (a) make the host update cheaper (parallel updater, or Adam on the GPU for the touched rows: I45's option (c)), repeat rig `052`, then the pair against `132`/`133`. Code change on a branch, merged by a queue after `queue_small_14`;
     - (b) run the pair as built with the gate waived again: ≈ 23 h per seed in place of ≈ 14.5 h, no code change; needs an ADR that supersedes ADR-083 §3;
     - (c) stop at `screen`: H24's first clause stays supported at one seed, with the shrinking lead recorded.
   - **Recommendation:** (a). The `screen` lead halved over 1 B tokens, so `small` is where H24 is decided, and the updater is 24 % of the step. ADR-065's second test only after the pair.
   - **State:** nothing queued; `queue_small_13` and `queue_small_14` run until ≈ Dec 7–8 and no code may land on main before then.
-- **I47** *(2026-11-30, `207`/`208`)* **L5h $j_b$ = 1 is supported at `small` and beats L5d; ADR-062 (bridged $\mathcal{G}$ as the default) is now the user's to decide.** The pair is 3.0755, −0.0130 vs the L5d-segmean pair (4.4σ), level with the L5 pair (+0.0007). ADR-077 §4 puts ADR-062 to the user with $j_b$ = 1 (its text says $r/2$).
+- **I47** *(2026-11-30, `207`/`208`; **closed 2026-12-02 by ADR-085 and ADR-086: option (c) — ADR-062 accepted with $j_b$ = 1 at 2 k, 8 k runs `215`–`217` queued**)* **L5h $j_b$ = 1 is supported at `small` and beats L5d; ADR-062 (bridged $\mathcal{G}$ as the default) is now the user's to decide.** The pair is 3.0755, −0.0130 vs the L5d-segmean pair (4.4σ), level with the L5 pair (+0.0007). ADR-077 §4 puts ADR-062 to the user with $j_b$ = 1 (its text says $r/2$).
   - **Options (each by ADR):**
     - (a) accept ADR-062 amended to $j_b$ = 1: later L5d-family arms build on L5h. Existing L5d-family results keep their L5d comparators;
     - (b) leave ADR-062 proposed until the 8 k end is measured (an L5h-8k run beside `158`/`159`'s shape, ≈ 24 h per run, own ADR);
@@ -2096,7 +2162,7 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **Recommendation:** (c). The loss clause has 0.067 of room at 2 k and two seeds agree; H20 as written covers 8 k, which is untested, and L5d's own cost was read there (`158`/`159`).
   - **State:** nothing queued; the copy and position-bucket evals for `205`–`208` run after `210`. No code may land on main before `queue_small_14` ends (≈ Dec 7–8).
 
-- **I48** *(2026-12-02, `209`/`210`)* **L5g `[F,S,S,S] × 2` is supported at `small`; what to do with the schedule is the user's to decide.** The pair is 3.0883, −0.0002 vs the L5d-segmean pair (0.1σ); no position bucket pays; $K_{sel}$ = 64 at eval costs 0.001. ADR-078 §4 makes it an input to S6 and leaves the ladder default to a further ADR.
+- **I48** *(2026-12-02, `209`/`210`; **closed 2026-12-02 by ADR-086: the schedule stays an S6 input, and its 8 k test on L5h is `217`**)* **L5g `[F,S,S,S] × 2` is supported at `small`; what to do with the schedule is the user's to decide.** The pair is 3.0883, −0.0002 vs the L5d-segmean pair (0.1σ); no position bucket pays; $K_{sel}$ = 64 at eval costs 0.001. ADR-078 §4 makes it an input to S6 and leaves the ladder default to a further ADR.
   - **Options (each by ADR):**
     - (a) keep it as an S6 input only: no ladder change, no further runs;
     - (b) a `small` pair of the schedule on L5h $j_b$ = 1 (≈ 45 h): the two supported results are both on L5d and have not been combined. It ties to I47;
@@ -2984,6 +3050,17 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-02 (17:00) — ADR-085/086/087 accepted (I46, I47, I48 closed): ADR-062 accepted with $j_b$ = 1; 8 k runs `215`–`217` and the L8e updater + pair `218`/`219` queued behind `queue_small_14`
+- **The user:** "Go with your recommendations and queue them" (on I46 (a), I47 (c), I48 (a) with its 8 k test folded into I47's run). The late-QAT `small` pair had no recommendation and is not queued.
+- **ADR-085:** ADR-062 accepted, amended to $j_b$ = 1; `01 §4.3` updated; scope 2 k until ADR-086 reads. No code.
+- **ADR-086:** `215` L5d-segmean-8k (comparator: `159` has the 16× summed aux), `216` L5h-8k, `217` L5h-8k + `[F,S,S,S] × 2` ($K_{sel}$ 128); rig `056` sizes them first. ≈ 78 h. The three configs validate on today's code; none needs a code change.
+- **ADR-087:** L8e's host update partitioned by row owner across the four ranks, zero-copy exchange, 1024-row blocks. Built on branch `l8e-updater` (`c4e3585`, worktree `../vidarr-l8e`): ruff clean, the engram tests pass, and the four-rank update is bit-equal to the one-process updater in the new test. **Not merged by hand.** Whether it meets the 1.25× gate is not known until rig `055` runs: no timing was taken beside `211` (no CPU probes beside a DDP run).
+- **Queues:**
+  - `/mnt/nvme/queue_screen_28.sh` waits for `queue_small_14`: merge `l8e-updater` → gate → rig `055` (gate result in `post_queue28/l8e_gate`) → rig `056` → `215`, `216`, `217` → evals (`post_queue28/`).
+  - `/mnt/nvme/queue_small_15.sh` waits for `queue_screen_28`: gate (no merge) → `218`/`219` if rig `055` passed, else it logs the skip → wiki-lead evals and the pair compare (`post_queue_small15/`).
+- **Estimates:** `queue_small_14` ends ≈ 18:00 Dec 7; `queue_screen_28` ≈ 02:00 Dec 11; `queue_small_15` ≈ 15:00 Dec 12 if the gate passes.
+- **On pick-up:** on a merge or gate abort read `post_queue28/merge.log` / `gate.log`, fix on the branch, rerun from the gate by hand. After the merge: `git worktree remove ../vidarr-l8e`. Next free ladder id 220, rig id 057, ADR-088, I49.
 
 ### 2026-12-02 (15:30) — `210` L5g `[F,S,S,S] × 2` `small` seed 1 done: 3.0868 → L5g pair 3.0883, −0.0002 vs the L5d-segmean pair (0.1σ) → H21's loss clause supported at two seeds; probes for `205`–`210` done; I48 opened; `211` EQB-step ne128 running
 - **`210-l5g-fsss-small-s1`** (ADR-078) ended 14:00, exit 0: **3.0868**, +0.0004 vs `206` (0.1σ). 31.4 k tok/s (0.932× `206`), 22.37 h, 3.94 GiB, `n_thermal` 0 of 476.
