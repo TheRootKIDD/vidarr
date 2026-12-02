@@ -1,69 +1,104 @@
-# 09 — Findings so far (2026-09-13)
+# 09 — Findings so far (2026-12-03)
 
-Written for Annemette. Everything here is measured at `screen`: 1 B tokens, one seed, on the local rig. Under ADR-013 a one-seed result is a *direction*, not a verdict; verdicts come at `small` (2.5 B tokens, two seeds), which has not started. Full write-ups are in `experiments/<id>/results.md`; decisions in `docs/04`.
+Written for Annemette; replaces the 2026-09-13 version, which covered `screen` only. Verdicts follow ADR-013 and each run's as-built ADR. Full write-ups are in `experiments/<id>/results.md`, decisions in `docs/04`, the per-hypothesis record in `docs/03 §1`.
+
+**In one paragraph.** 93 finished training runs and 53 rig measurements in. The note's central model claim, one repeated layer holding all experts in place of a stack (P6), does not hold at our scale: at matched parameters and FLOPs the recurrent model trails the layered MoE by 1.67 % at two seeds. Around that result, the parallel block form (P2) is free, final-vector global attention (P7 v2, P15) costs under half a percent, and three cheap changes to the recurrence work (an early source for the global cache, selective global reads, untied per-iteration attention). The learned or adaptive mechanisms mostly do not: learned depth, multi-token heads trained from scratch, a learned product-key memory. The simulator reproduces this rig's expert-parallel decode within 9–14 %; its second calibration point is inconclusive, so no datacentre-scale result is quotable yet.
 
 ## 1. What we are testing, and how
 
-The project takes the 19 points of Bjarke Hammersholt Roune's note "The big-DC MoE LLM design" as hypotheses H1–H19 and switches the model's features on one at a time (the *ablation ladder*, `docs/03 §2`). Every run is trained the same way and scored the same way, so the only thing that differs between two adjacent rungs is the feature.
+The project takes the 19 points of Bjarke Hammersholt Roune's note "The big-DC MoE LLM design" as hypotheses H1–H19 and switches the model's features on one at a time (the *ablation ladder*, `docs/03 §2`). H20–H26 were added on 2026-11-18 from the Embla 1 follow-ups (`docs/03 §2.1`). Every run is trained and scored the same way, so two adjacent rungs differ only in the feature.
 
 **Training recipe, identical for every run**
 
 | | |
 |---|---|
-| corpus | FineWeb-Edu `sample/10BT` (ODC-By), tokenised once with the Mistral-7B 32 k tokenizer to a memmap on NVMe (ADR-014) |
+| corpus | FineWeb-Edu `sample/10BT` (ODC-By), tokenised once with the Mistral-7B 32 k tokenizer (ADR-014) |
 | held-out set | the first 10 000 documents of shard 000, never trained on; 5606 windows of 2048 tokens |
-| budget | 1.0 B training tokens in 1907 steps of 524 288 tokens (context 2048) |
+| sizes | `screen` 1.0 B tokens, one seed · `small` 2.5 B tokens, two seeds · `medium` 7 B tokens, one seed |
+| batch | 524 288 tokens per step, context 2048 (8192 for the 8 k runs) |
 | optimiser | AdamW, β = (0.9, 0.95), weight decay 0.1, grad-clip 1.0; lr 6e-4, 2 % warm-up, cosine to 6e-5 |
 | numerics | bf16 autocast; per-iteration activation checkpointing on the recurrent rungs |
-| hardware | 4 × RTX 3060 12 GB, DDP with gradient accumulation, NCCL bounced through host memory (no NVLink, no P2P) |
-| matched FLOPs | every rung costs ≈ 0.6 GFLOP per training token, the same as the 12-layer dense baseline; widths are solved from that budget by `costmodel/` (ADR-025) |
+| hardware | 4 × RTX 3060 12 GB, DDP with gradient accumulation, NCCL bounced through host memory |
+| matched FLOPs | every rung costs ≈ 0.6 GFLOP per training token, as the 12-layer dense baseline; widths are solved by `costmodel/` (ADR-025) |
 
-**Evaluation.** One number decides everything: held-out cross-entropy in nats per token on the fixed set, at the end of training, compared with the matched-FLOPs baseline of the same size and seed. Thresholds (ADR-013) are fractions of the baseline loss; "matches" means within two seed-spreads, and one seed cannot supply a seed spread, so `screen` is a direction and `small` is the verdict. Beside the loss we log the routing state every ten steps (effective expert count, dead experts), the thermal state of each card (a throttled card invalidates throughput numbers, never loss numbers), and, for the multi-token rung, speculative-decode acceptance measured against the main head.
+**Evaluation.** Held-out cross-entropy in nats per token at the end of training, against the matched baseline. The seed spread pooled over twelve `small` pairs is σ = 0.0030 nats; "matches" is within 2σ (0.0059), a difference counts beyond 4σ (0.0119). A `screen` result is a direction; a `small` pair is a verdict. The dense reference is $L_{ref}$ = 3.3358 at `screen` and 2.9958 at `small`.
 
-## 2. The architectures, rung by rung
+## 2. Verdicts by hypothesis
 
-All rungs share $d$ = 768, 12 query heads and 4 KV heads of 64, RoPE, SwiGLU, a tied 32 k output embedding, and 2048-token context.
-
-| Rung | Architecture | Tests | Params (non-emb) |
+| H | Claim (short) | Status | Evidence |
 |---|---|---|---|
-| **L0** dense | 12 pre-norm blocks, sequential attention → FF, $d_{ff}$ = 2048 | the baseline the note asks for | 75.5 M |
-| **L1** layered MoE | L0 with each FF replaced by 8 experts of $d_{ff}$ = 1024, top-2 routing, DeepSeek-V3-style aux-loss-free bias balancing | the fine-grained MoE comparator (H4's baseline arm) | 246.6 M |
-| **L2** parallel form | L1 with attention and the expert FF reading the same normalised input and summed (note P2) | H2: is the latency-friendly form free in quality? | 246.6 M |
-| **L3** MTP | L2 plus three extra independent heads predicting $x_{t+2..t+4}$ from the final hidden state (note P13, ADR-012); each position trains one head per step | H13: do trained-from-scratch draft heads reach useful acceptance? | 248.3 M |
-| **L3-full** | L3 with every head trained on every position (I27 #3) | whether L3's subsampling caused its miss | 248.3 M |
-| **L5** shared block | 2 dense early blocks → **one** MoE block applied $r$ = 8 times with a learned depth embedding conditioning its norms and router → 2 dense final blocks (note P6). Parallel form. 8 experts of 896, top-2. Local attention window 512 per iteration, one KV cache per iteration | H6: does one repeated layer match a stack? (author's default pool) | 52.9 M |
-| **L5-ne128** | L5 with 128 experts of 448, top-4 (the note's "128× as many experts") | H6's parameter-matched arm | 168.5 M |
-| **L5d** final-vector global | L5 with global attention over the *final-vector cache* $\mathcal{G}$ only — one entry per token, written after its last iteration — and local attention per iteration (note P7 v2, ADR-021/022/023) | H15a: the KV-cache reduction the note rests on | 52.9 M |
+| H2 | parallel attention + FF costs ≤ 1 % | **supported** (quality clause, two seeds) | L2 pair 2.8851 vs L1 pair 2.8839; the 1.7 % gain seen at `screen` is gone at 2.5 B. Latency clause waits on the simulator |
+| H3 | FP4 weights cost ≤ 2σ | **weakened at `screen`** on every arm | post-training +0.034 / +0.040, late QAT +0.014 / +0.017, QAT from step 0 +0.015 / +0.026 (L0 / L5). A `small` test is queued (ADR-088). The 2:4 half is not run |
+| H4 | unit-sized experts ($g$ = 1) within 1 % of fine sub-experts | closed at `screen`: silent, leaning supports | splitting each expert in four is 4.8σ *worse* (`172`) |
+| H6 | one shared block matches a stack at matched params and FLOPs | **weakened** (two seeds) | L5-pm pair 2.9321, +1.67 % vs the L1 pair; the `screen` lead was a 1 B-token effect (crossing at ≈ 0.58 B) |
+| H7 | learned depth saves ≥ 30 % FLOPs at ≤ 1 % loss | closed **silent** at `screen` | no learned-depth arm (four runs) beats a fixed depth of the same mean; fixed $r$ = 4 already costs only +0.72 % |
+| H8 | two-layer experts at ≤ 2σ | **weakened** (two seeds) | L7b pair +0.58 % vs the L5 pair; the fabric-bytes half waits on the simulator |
+| H12 | two streams | not run (optional; the author suggests leaving it out) | |
+| H13 | multi-token heads from scratch reach 70 / 55 / 45 % acceptance without main-loss cost | **weakened**, closed | three variants; best acceptance 41.7 / 23.9 / 15.7 %, main head +2.06 % (L3b pair) |
+| H15a | final-vector-only global attention costs ≤ 2 % | **supported** | +0.48 % at 2 k (two seeds); +0.76 % at a trained 8 k (one seed) |
+| H15b | indexed global cache | not run (L9) | |
+| H17 | knowledge memory lowers loss on knowledge-heavy text | **supported at `small`**, silent at `medium`; arm stopped | retrieval of frozen sentences (L8b-pv) pair −0.0017 vs L5 overall, −0.054 on covered first sentences; at `medium` +0.0026 overall. The learned product-key memory never learned its lookup |
+| H20 | global cache written from an early iteration costs ≤ 2 % | **supported** (loss clause, two seeds, 2 k) | L5h pair −0.0130 vs final-vector (4.4σ better). 8 k run queued; prefill saving 0.34× is arithmetic |
+| H21 | most iterations can read a selected subset of the global cache at ≤ 1 % | **supported** (loss clause, two seeds, 2 k) | L5g pair −0.0002. 8 k run queued; reads 0.31× is arithmetic |
+| H22 | no positional encoding on the global range | **weakened at `screen`**, closed | +0.0152 (5.1σ) |
+| H23 | ReLU² global attention gives ≥ 90 % exact zeros | **not supported at `screen`**, closed | 53.7 % zeros |
+| H24 | a hashed n-gram table (engram) beats L5 by > 4σ | **supported at `screen`** (one seed) | −0.0772 (26σ) with 1.61 B table parameters, lead shrinking with tokens. `small` pair queued behind a step-time gate |
+| H25 | attention over iterations closes ≥ 25 % of the L5–L1 gap | silent at `screen` | −0.0180 vs L5 (6.0σ) but 14 % of the gap. `small` pair queued |
+| H26 | EQB router balancing | `screen`: clauses 1 and 3 supported, clause 2 silent pointing against | per-step EQB matches the bias controller with no aux loss; `small` pair running |
+| H1, H5, H9–H11, H14, H16, H18 | systems claims | not yet testable | wait on the simulator's calibration (§5) |
 
-## 3. Results
+## 3. Results at `small` (2.5 B tokens, pair means)
 
-| Id | Rung | Held-out (nats) | vs L0 | Δ vs its comparator | One-line reading |
-|---|---|---|---|---|---|
-| 100 | L0 | **3.3360** | — | — | $L_{ref}$ |
-| 106 | L1 | 3.2048 | −3.93 % | — | MoE beats dense at matched FLOPs, as expected; routing perfectly balanced at the end |
-| 107 | L2 | **3.1495** | −5.59 % | **−1.73 %** vs L1 | H2 budgeted a ≤ 1 % *cost*; the parallel form is a gain here |
-| 108 | L3 | 3.2486 | −2.62 % | +3.15 % vs L2 | H13 misses both clauses, as the literature prior (I20) predicted |
-| 113 | L3-full | 3.2342 | −3.05 % | +2.69 % vs L2 | subsampling was worth a few tenths of a point of acceptance, not the miss |
-| 110 | L5 | 3.3328 | **−0.10 %** | +3.99 % vs L1 | the shared block equals dense at 70 % of its parameters |
-| 112 | L5-ne128 | 3.2232 | −3.38 % | **+0.57 %** vs L1 | 128 experts recover 86 % of the gap to the layered MoE at 68 % of its params |
-| 111 | L5d | 3.3477 | +0.35 % | **+0.45 %** vs L5 | final-vector-only global attention costs a quarter of H15a's 2 % allowance |
+| Rung | What it is | Pair | Held-out | Against |
+|---|---|---|---|---|
+| L0 | 12 dense blocks | `116`/`117` | **2.9958** | $L_{ref}$ |
+| L1 | layered MoE, 8 experts per layer, top-2 | `130`/`119` | 2.8839 | −3.74 % vs L0 |
+| L2 | L1 in parallel form | `120`/`121` | 2.8851 | +0.04 % vs L1 |
+| L3 / L3b | L2 + three multi-token heads / with a curriculum | `122`/`131`, `156`/`157` | 2.9682 / 2.9447 | +2.88 % / +2.06 % vs L2 |
+| L5 | 2 dense blocks, one MoE block × 8 iterations, 2 dense blocks | `132`/`133` | 3.0748 | +2.64 % vs L0 |
+| L5-ne128 | L5 with 128 experts, top-4 | `138`/`142` | 2.9587 | +2.60 % vs L1 (68 % of its params) |
+| L5-pm | L5 at L1's parameters and FLOPs (204 experts) | `160`/`161` | 2.9321 | **+1.67 % vs L1** |
+| L5c | L5 with attention weights untied per iteration | `149`/`150` | 3.0225 | −1.70 % vs L5 |
+| L5e | L5 with a second, slower weight set | `154`/`155` | 3.0454 | −0.96 % vs L5 |
+| L7b | L5 with two-layer experts | `143`/`144` | 3.0926 | +0.58 % vs L5 |
+| L5d | L5 + global attention over final vectors only | `134`/`135`, `205`/`206` | 3.0896 / 3.0885 | +0.48 % vs L5 |
+| L5h | L5d with the global cache written at iteration 1 | `207`/`208` | 3.0755 | −0.0130 vs L5d, +0.0007 vs L5 |
+| L5g | L5d reading the full cache at 2 of 8 iterations | `209`/`210` | 3.0883 | −0.0002 vs L5d |
+| L8b | L5 + sentence retrieval every 16 tokens | `176`/`177` | 3.0870 | +0.0122 vs L5 |
+| L8b-pv | L8b with its maps computed once per boundary (wider experts) | `178`/`179` | 3.0730 | −0.0017 vs L5 |
 
-**Speculative decode (H13).** Acceptance of heads 2/3/4 against the main head is 38.5 / 21.6 / 15.0 % against targets of 70 / 55 / 45 %. The number that matters for decode speed, the expected accepted run length, is 0.51 heads, i.e. 1.5 tokens committed per verify pass. Acceptance rises to 56 % on the third of positions where the main head is near-certain and is flat elsewhere; training every head on every position (113) changes none of this by more than a few tenths of a point.
+At `medium` (7 B tokens, $d$ = 1024, $r$ = 16, one seed): L5 2.7250 (`180`), L8b-pv 2.7276 (`181`).
 
-**Routing.** The aux-loss-free bias controller balances every configuration we have tried without retuning: 12 separate routers of 8 (L1–L3), one shared router of 8 used at every iteration (L5), and one shared router of 128 (L5-ne128, which starts with 90 of 128 experts dead at step 23 and ends with the busiest expert at 1.18× its uniform share).
+## 4. `screen`-only results worth knowing
 
-## 4. What the results say about the note
+- **Depth.** Fixed $r$ = 2 / 4 / 6 / 8 on L5d gives 3.3820 / 3.3601 / 3.3492 / 3.3443; the curve is flat past 8. Four learned-depth runs all land on or above it, and masked adaptive depth costs 21 % wall-clock at equal depth.
+- **What untying buys.** A parameter-matched control shows about half of L5c's gain is the untied attention itself. L5e's gain is its second weight set, not its extra compute (an $r$ = 9 control gains nothing).
+- **Where L5h's gain comes from.** Untied projections on the final vector gain nothing; the early source does. Bridge iteration 1 and 2 are equal, 4 is worse.
+- **Selective reads.** Dropping the second full read costs ≈ 0.006; local-only iterations 5–8 cost nothing measurable.
+- **Routing.** The aux-loss-free bias controller balances every configuration without retuning. With 128 or more experts the shared router partitions experts by depth; with 8 it does not.
+- **Memory.** The product-key memory fails because one sentence per cell caps a perfect query at 17–23 % retrieval. At `medium` the model reads an unknowable fact almost as much as at `small`; what shrinks is the related-content gain.
+- **FP4.** Late QAT (the last 2 % of steps) recovers 59 % of the rounding cost on both L0 and L5 and is as good as or better than QAT from step 0.
 
-- **P2, parallel attention and FF.** Not a cost at this scale but a 1.7 % gain. The latency half is untested and belongs to the simulator.
-- **P6, one repeated middle layer.** With the author's default pool of 8 experts it matches dense exactly at fewer parameters. With 128 experts it comes within 0.57 % of the layered MoE at 68 % of the parameters, and *leads* it for the first two thirds of training before being overtaken. Whether that crossing moves with budget is the H6 question `small` will answer, in either direction.
-- **P7 v2, global attention over final vectors only.** Costs 0.45 % of loss for an ≈ 8× smaller persistent KV cache. The most favourable result on the ladder relative to its threshold.
-- **P13, multi-token prediction from the start.** Fails its acceptance targets at this budget by a wide margin, in the direction and for the reason the literature predicted. Two cheap probes and one 10-hour run have ruled out our own optimisation as the cause. Decided at `small` (ADR-030); the fallback design (curriculum vs sequential modules) is open.
-- **P4, one uniform expert width.** Challenged by FlexMoRE and FlexMoE (`docs/00 §P4`); L7c and S11 are planned to decide it. Adjacent evidence: 8 experts of 896 vs 128 of 448 at equal FLOPs is 3.3 % in favour of the fine pool.
+## 5. Systems side
 
-## 5. What the rig taught us
+`sim/` milestone 1 (fixed-depth decode) is built. Calibration point (a), the rig's own expert-parallel decode of the trained L5, passes at every load once per-job software overheads are measured scenario inputs (throughput 1.09–1.14×, iteration p50 0.88–0.96×; `038`). Point (b), SGLang's published DeepSeek-V3 decode, is 1.09× at the stated inputs but flips with two unpublished ones (NIC speed, residual routing imbalance; I39). Until (b) is settled no S-result is quoted, so H1, H5, H9–H11, H14 and H16 have no evidence either way.
 
-Thermal throttling invalidated the first throughput table entirely (I21–I23): three cards sat at 91–93 °C in the original layout. After a cooling rebuild, spacing the cards, and moving one to a bracket, all four hold full clock for hours; one card (GPU 0) still runs at its limit under the heaviest rung and is trimmed ≈ 4 % of clock, which touches throughput but not loss. Every run now accounts for its wall-clock to within 0.1 %. Two runs at the same seed differ by 0.04 nats early in training: DDP over host-bounced NCCL is not bit-reproducible, one more reason verdicts wait for two seeds.
+## 6. What the results say about the note
 
-## 6. Running now and next
+- **P2, parallel attention and FF:** free in quality. The latency half is the simulator's.
+- **P6, one repeated layer:** the claim as written is weakened. The recurrent model beats dense (L5-ne128 by 1.24 %) but trails a layered MoE of the same parameters and FLOPs by 1.67 %, and the gap grows with tokens. Untying attention across iterations recovers part of it, which points at weight sharing in attention as part of the cost.
+- **P7, variable depth:** nothing gained from learning the depth here; a shallower fixed depth is the cheap trade.
+- **P7 v2 / P15, final-vector global attention:** holds at 2 k and at a trained 8 k. Two refinements improve on it: writing the cache from the first iteration (which also permits early-exit prefill) and reading all of it only every fourth iteration.
+- **P8, two-layer experts:** a small, resolved cost (+0.58 %).
+- **P13, multi-token prediction from the start:** fails in every variant tried.
+- **P17, knowledge retrieval:** works as retrieval of frozen text at `small`; the gain is small and fades at `medium`. A large hashed n-gram table in host memory (P16's placement) is the largest single gain measured, at one seed.
+- **P3, FP4:** costs about 0.015 nats at `screen` however it is trained.
+- **P4, uniform expert width:** splitting experts finer inside the recurrent block loses.
 
-Queue 4 is finishing the L5 depth sweep (r = 4 and r = 12 with widths pinned, the control H7 needs so that learned depth is compared against fixed depth at the same mean, I25). After that, in order of information per GPU-hour: the H/L slow-fast split L5e (`docs/08 §4`, needs a model change), the expert-choice depth router L6c (I24), then the `small` programme at two seeds for L0, L1, L2, L3, L5, L5d. Post-ladder direction on record: composing separately trained small models on a frozen spine (I28).
+## 7. What the rig taught us
+
+Thermal throttling invalidated the first throughput table (I21–I23); after the cooling rebuild all four cards hold full clock indefinitely, and every run accounts for its wall-clock to within 0.1 %. DDP over host-bounced NCCL is not bit-reproducible, which is why verdicts wait for two seeds. CPU-side probes cost a running DDP job 3–12 %, so probes run on idle GPUs.
+
+## 8. Running and next (to ≈ 2026-12-13)
+
+In queue order: the EQB per-step pair at 128 experts (`211`/`212`, H26); the L5f pair (`213`/`214`, H25); three 8 k runs (`215`–`217`: H20 and H21 at 8 k); the L8e pair (`218`/`219`, H24) if its host-update step time passes the gate; a QAT fine-tune of the finished `small` checkpoints (rig `057`, H3). After that the open choices are the simulator's second calibration point, the remaining ladder rungs (L9, L10a, L11, L4), and the findings brainstorm before any further `medium` run (I28).

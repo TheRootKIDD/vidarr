@@ -3080,6 +3080,14 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-12-03 (01:00) — project description refreshed: `docs/09` rewritten, README status and results table, CLAUDE.md's current-phase section condensed, three stale rows in `03 §1`
+- On the user's go-ahead ("update the project description etc"). No result, verdict, ADR or queue changes.
+- **`docs/09`** rewritten as of 2026-12-03 (it dated from 2026-09-13 and covered `screen` only): verdict per hypothesis, the `small` pair table, what the results say about the note, the systems state, what is queued.
+- **README:** status line (was "DRAFT v0.3 — 2026-09-02"), a "Where it stands" table, H1–H26, repo layout as it exists.
+- **CLAUDE.md:** the current-phase section was one 40 kB paragraph of appended history. It is now a queue table, standing rules, reference numbers, verdicts and next free ids. The history it carried is this session log, from which it was built; the loop now updates the "Running and queued" table.
+- **`03 §1`:** rows H3, H17 and H26 still said "L10a, L10b", "L8" and "proposed"; they now carry their results.
+- Not done: the GitHub/GitLab repository descriptions (`gh` is not logged in on this machine).
+
 ### 2026-12-02 (23:00) — ADR-088 accepted, built on branch `qat-ft` and queued as `queue_screen_29` behind `queue_small_15`
 - The user: "Accept ADR-088 and queue it". ADR-088 marked accepted; §2, §5, §6 carry the as-built details.
 - **Code** on branch `qat-ft` (`398a480`, worktree `../vidarr-qatft`, pushed, **not merged by hand**): `scripts/train/train.py` gains `--init-from`; `tests/test_train_init.py` (two tests) passes; ruff clean. Main is untouched while `queue_small_13` runs.

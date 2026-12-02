@@ -1,6 +1,6 @@
 # bigmoe — spec for a big-DC MoE LLM architecture (research project)
 
-**Status:** DRAFT v0.3 — 2026-09-02 (author's answers to Q1–Q10 and v2 of the note incorporated; see `docs/04 §Author's answers` and `§v2 diff`). Working title `bigmoe`; rename freely.
+**Status:** experiments under way — updated 2026-12-03. Spec v0.3 (author's answers to Q1–Q10 and v2 of the note incorporated; see `docs/04 §Author's answers` and `§v2 diff`); the ablation ladder has been run at `screen` and `small` for most model-side points, and the simulator is calibrated on the local rig only. Results: `docs/09`. Working title `bigmoe`; rename freely.
 **Source:** "The big-DC MoE LLM design" by **Bjarke Hammersholt Roune** (19-point design note), v1 and v2 in `docs/source/` (with extracted text `v1.txt`, `v2.txt`); v2 is current. Roune's linked in-depth document, "Designing AI Chip Hardware and Software" (2026, 154 pp., a public Google Doc), is beside it as `Designing_AI_chip_software_and_hardware.{pdf,txt}`; its summary against P1–P19 is in `docs/05`.
 **Tooling:** Claude Code. `CLAUDE.md` holds the session rules.
 **Repositories:** public mirror at [github.com/TheRootKIDD/vidarr](https://github.com/TheRootKIDD/vidarr); development on [gitlab.com/rootkidd/vidarr](https://gitlab.com/rootkidd/vidarr). Both receive every commit.
@@ -13,6 +13,24 @@ Turn the 19-point note into (1) a precise architecture + systems specification, 
 
 The note is a hardware/model co-design. Most of its individual ideas have precedents; the novelty is the combination and the organizing rule behind it (expert size = one hardware unit). The project's job is to find out which combinations pay off, in what order, and where the note's claims break.
 
+## Where it stands (2026-12-03)
+
+93 finished training runs (`experiments/100`–`210`; `211`–`219` running or queued) and 53 rig measurements (`experiments/000`–`054`). `docs/09` has the digest; the short version:
+
+| Note's point | Result so far |
+|---|---|
+| P2 parallel attention + FF | free in quality at two seeds (H2 supported); latency half waits on the simulator |
+| P6 one repeated middle layer | **weakened**: +1.67 % loss vs a layered MoE at matched parameters and FLOPs, two seeds (H6) |
+| P7 variable depth | no learned-depth arm beats a fixed depth (H7 closed silent) |
+| P7 v2 / P15 final-vector global attention | supported: +0.48 % at 2 k (two seeds), +0.76 % at 8 k (one seed) (H15a); writing the cache from iteration 1 and reading it selectively both hold at two seeds (H20, H21) |
+| P8 two-layer experts | weakened: +0.58 % (H8) |
+| P13 multi-token prediction from the start | weakened in three variants (H13 closed) |
+| P17 knowledge retrieval | supported at `small`, silent at `medium` (H17) |
+| P3 FP4 | weakened at `screen`; a `small` test is queued (H3) |
+| Systems points (P1, P5, P9–P11, P14, P16) | simulator built and calibrated against this rig; the published calibration point is inconclusive, so nothing is quoted yet |
+
+Hypotheses H20–H26 were added on 2026-11-18 from the Embla 1 follow-ups (`docs/03 §2.1`).
+
 ## Documents
 
 | File | What it is | Read when |
@@ -21,12 +39,12 @@ The note is a hardware/model co-design. Most of its individual ideas have preced
 | `docs/00-paper-review.md` | Point-by-point critique of the note: pros, cons, issues, pitfalls, claim-status table | Before touching the spec |
 | `docs/01-architecture-spec.md` | The model: two streams, repeated middle block, router, experts, indexed attention, knowledge memory, MTP, numerics, adapters. **Notation lives here.** | Implementing `model/` |
 | `docs/02-systems-spec.md` | Fabric (N×U), unit-internal execution, placement, continuous scheduler, prefill/decode mixing, KV tiers, memory budget, multi-tenancy, failures, the training gap | Implementing `sim/` and `costmodel/` |
-| `docs/03-research-plan.md` | Hypotheses H1–H19, ablation ladder, simulator experiments, metrics, milestones, risks | Planning any experiment |
+| `docs/03-research-plan.md` | Hypotheses H1–H26 with their current status, ablation ladder, simulator experiments, metrics, milestones, risks | Planning any experiment |
 | `docs/04-decision-log.md` | ADRs (decisions made) + open questions, including questions for the note's author | Before deciding anything |
 | `docs/05-reading-list.md` | Prior work per design point; what to re-check in the Phase-0 literature refresh | Phase 0 |
 | `docs/07-author-hardware-doc.md` | The author's 154-page hardware/software document read against P1–P19: unit model, fabric ratios, numbers for `note64.yaml`, disagreements with `docs/02` | Before any `note64` scenario or S-experiment |
 | `docs/08-hrm-brief.md` | Response to the HRM / HRM-Text / FlexMoE brief: source verification, spec diff for all 19 points, and the six experiments worth running | Before acting on HRM-derived ideas |
-| `docs/09-findings-summary.md` | Findings so far, written for a co-author: recipe, architectures per rung, results table, what they say about the note, what is next | Catching up on results |
+| `docs/09-findings-summary.md` | Findings so far, written for a co-author: recipe, verdict per hypothesis, `small` results table, what they say about the note, what is running | Catching up on results |
 | `docs/06-compute-envelope.md` | The local rig (4 × RTX 3060 12 GB, TR PRO 3945WX, 256 GB): what it can measure vs only simulate, anchor sizes `screen`/`small`/`medium`, time budgets, microbenchmarks, operational rules | Before sizing or launching any run |
 
 ## Point → spec map
@@ -55,7 +73,7 @@ Tier A = testable in small-scale training experiments on the local rig (`docs/06
 | 18 | Per-vector tiny QLoRAs; bespoke experts; shared spine | 01 §9, 02 §10 | A + S |
 | 19 | One giant DC; no multi-DC inference | 02 §12 | O |
 
-## Repo layout (to create)
+## Repo layout
 
 ```
 bigmoe/
@@ -65,8 +83,9 @@ bigmoe/
   model/                # PyTorch reference implementation of docs/01 (Tier A)
   sim/                  # discrete-event simulator of docs/02 (Tier S); scenarios in sim/scenarios/
   costmodel/            # FLOPs / bytes / latency / $ formulas as pure functions + tests
-  experiments/<id>/     # config.yaml, run notes, results.md — append-only, never overwritten
-  scripts/              # bench/ (rig microbenchmarks -> experiments/0NN), data/ (corpus tokenisation, ADR-014), train/ (DDP trainer -> experiments/1NN+)
+  experiments/<id>/     # config.yaml, run notes, results.md — append-only, never overwritten (0NN rig, 1NN+ training)
+  tests/                # pytest: model semantics, cost-model worked examples, simulator, decode
+  scripts/              # bench/ (rig microbenchmarks -> experiments/0NN), data/ (corpus tokenisation, ADR-014), train/ (DDP trainer -> experiments/1NN+), analysis/ (probes and evals on finished runs)
 ```
 
 ## Principles
