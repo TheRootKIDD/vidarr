@@ -1,0 +1,20 @@
+{
+  "id": "205-l5d-segmean-small-s0",
+  "step": 4768,
+  "context": 2048,
+  "windows": 512,
+  "src": [
+    256,
+    320
+  ],
+  "dst": [
+    1792,
+    1856
+  ],
+  "scored_tokens": 32256,
+  "copy_loss": 3.741013020875554,
+  "control_loss": 2.9999359248914104,
+  "gap": -0.7410770959841436,
+  "wall_s": 114.6,
+  "device": "cuda"
+}

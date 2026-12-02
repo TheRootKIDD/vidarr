@@ -1,0 +1,20 @@
+{
+  "id": "210-l5g-fsss-small-s1",
+  "step": 4768,
+  "context": 2048,
+  "windows": 512,
+  "src": [
+    256,
+    320
+  ],
+  "dst": [
+    1792,
+    1856
+  ],
+  "scored_tokens": 32256,
+  "copy_loss": 3.7425716033672143,
+  "control_loss": 2.9982487606421144,
+  "gap": -0.7443228427250999,
+  "wall_s": 125.0,
+  "device": "cuda"
+}

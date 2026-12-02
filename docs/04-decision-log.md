@@ -2096,6 +2096,14 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **Recommendation:** (c). The loss clause has 0.067 of room at 2 k and two seeds agree; H20 as written covers 8 k, which is untested, and L5d's own cost was read there (`158`/`159`).
   - **State:** nothing queued; the copy and position-bucket evals for `205`–`208` run after `210`. No code may land on main before `queue_small_14` ends (≈ Dec 7–8).
 
+- **I48** *(2026-12-02, `209`/`210`)* **L5g `[F,S,S,S] × 2` is supported at `small`; what to do with the schedule is the user's to decide.** The pair is 3.0883, −0.0002 vs the L5d-segmean pair (0.1σ); no position bucket pays; $K_{sel}$ = 64 at eval costs 0.001. ADR-078 §4 makes it an input to S6 and leaves the ladder default to a further ADR.
+  - **Options (each by ADR):**
+    - (a) keep it as an S6 input only: no ladder change, no further runs;
+    - (b) a `small` pair of the schedule on L5h $j_b$ = 1 (≈ 45 h): the two supported results are both on L5d and have not been combined. It ties to I47;
+    - (c) an 8 k-trained arm (≈ 24 h per run): at 8 k, $K_{sel}$ = 128 is a sixtieth of the range, not a twelfth, and the reads saving is largest there.
+  - **Recommendation:** (a) now, and fold (c) into I47's 8 k run if that is scheduled (one L5h-8k arm with and without the schedule). The loss clause is settled at 2 k; the saving itself is arithmetic until an implementation skips the unread keys, which is S6's work.
+  - **State:** nothing queued. No code may land on main before `queue_small_14` ends (≈ Dec 7).
+
 
 ## Session log
 
@@ -2976,6 +2984,19 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-02 (15:30) — `210` L5g `[F,S,S,S] × 2` `small` seed 1 done: 3.0868 → L5g pair 3.0883, −0.0002 vs the L5d-segmean pair (0.1σ) → H21's loss clause supported at two seeds; probes for `205`–`210` done; I48 opened; `211` EQB-step ne128 running
+- **`210-l5g-fsss-small-s1`** (ADR-078) ended 14:00, exit 0: **3.0868**, +0.0004 vs `206` (0.1σ). 31.4 k tok/s (0.932× `206`), 22.37 h, 3.94 GiB, `n_thermal` 0 of 476.
+- **L5g pair `209`/`210` = 3.0883** (3.0899 / 3.0868). Δ vs the comparator pair `205`/`206` (3.0885) = **−0.0002 (0.1σ)**.
+- **ADR-078 §3:** loss clause *supported* (Δ ≤ +0.0241, 0.024 inside). The `screen` cost (+0.0032) did not grow: the pair gap is within ±0.0005 from step 2500. vs the L5 pair +0.0136, the comparator's own +0.0138.
+- **Probes** (`post_queue_small13/`, 14:00–15:07, GPU):
+  - eval-time $K_{sel}$ on `209` / `210`: 64 costs +0.0008 / +0.0009, 256 gives +0.0000 / −0.0002;
+  - loss by position, L5g pair − comparator: −0.0012 / +0.0002 / +0.0001 over 0–512 / 512–1 k / 1–2 k (no bucket pays);
+  - loss by position, L5h pair − comparator: −0.0078 / −0.0130 / −0.0157 (H20's gain grows with position);
+  - copy probe: no arm copies (control − copy −0.72 to −0.75 in all six). This completes the ADR-066 §2 evals owed for `205`–`208`; H20's reading is unchanged.
+- Reads 0.31× at position 2048 stays arithmetic; the reference masks and ran 6.8 % slower than L5d.
+- **Consequence (ADR-078 §4):** the schedule is an input to S6; the ladder default is a further ADR. Opened as **I48**; nothing queued, no default changed.
+- `queue_small_13` started **`211-eqb-step-ne128-small-s0`** at 15:07 (≈ 44.7 h, ETA ≈ 11:45 Dec 4), then `212`, the routing probe, then `queue_small_14`.
 
 ### 2026-12-01 (16:00) — `209` L5g `[F,S,S,S] × 2` `small` seed 0 done: 3.0899, −0.0008 vs `205` (0.3σ), +0.0014 vs the comparator pair; per-seed and provisional (H21 inside "supported"); `210` running
 - **`209-l5g-fsss-small-s0`** (ADR-078) ended 15:38, exit 0: **3.0899**. vs `205` (same seed, L5d-segmean) **−0.0008 (0.3σ)**; vs the comparator pair 3.0885 +0.0014 (0.5σ); vs `132` +0.0121. 31.4 k tok/s (0.934× `205`: the reference masks, skips nothing), 22.34 h, 3.94 GiB, `n_thermal` 0 of 476.

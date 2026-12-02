@@ -1,0 +1,20 @@
+{
+  "id": "208-l5h-jb1-small-s1",
+  "step": 4768,
+  "context": 2048,
+  "windows": 512,
+  "src": [
+    256,
+    320
+  ],
+  "dst": [
+    1792,
+    1856
+  ],
+  "scored_tokens": 32256,
+  "copy_loss": 3.6993984027751625,
+  "control_loss": 2.9801740919316337,
+  "gap": -0.719224310843529,
+  "wall_s": 114.3,
+  "device": "cuda"
+}

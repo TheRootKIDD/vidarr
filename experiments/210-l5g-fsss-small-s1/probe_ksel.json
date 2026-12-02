@@ -1,0 +1,21 @@
+{
+  "id": "210-l5g-fsss-small-s1",
+  "step": 4768,
+  "trained_k_sel": 128,
+  "windows": 512,
+  "k_sel": {
+    "64": {
+      "loss": 3.0695253898207837,
+      "global_keys_per_token_at_last_position": 3456
+    },
+    "128": {
+      "loss": 3.068596341769143,
+      "global_keys_per_token_at_last_position": 3840
+    },
+    "256": {
+      "loss": 3.06842146564198,
+      "global_keys_per_token_at_last_position": 4608
+    }
+  },
+  "wall_s": 192.0
+}
