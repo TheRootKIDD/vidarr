@@ -1910,6 +1910,35 @@ Not chosen: Adam on the GPU for the touched rows: the state would still be gathe
 
 Consequences: `scripts/train/engram_host.py` and one test change on the branch; `/dev/shm` gains ≈ 0.8 GB per rank of exchange buffers. I46 closes (it reopens on a failed gate, §4). ADR-083 §3 is satisfied by §1–§2 if the gate passes. Bears on H24, P16; touches ADR-065, ADR-071, ADR-083.
 
+### ADR-088 — H3's FP4 clause at `small`: QAT fine-tune of the finished `small` checkpoints against a bf16 control, rig `057`; a from-scratch late-QAT pair only if the result lands near the line
+2026-12-02 · **proposed** (the user chose this route: "Go with your recommendation and draft the ADR"; nothing is built or queued until the draft is accepted)
+Context: ADR-073 is complete at `screen`: H3's FP4 clause is weakened on every arm, and late QAT is the best one (`199` +0.0142 on L0, `201` +0.0165 on L5, against 4σ = 0.0119; post-training +0.0343 / +0.0403). The late arms had 39 QAT steps and their gap was still closing. ADR-073 §3 lets no `small` pair follow automatically.
+- **Cost of the pair as ADR-073 would build it:** the `small` runs kept only `ckpt/latest.pt`, so "the last 2 %" is a fresh run per arm: L5 ≈ 29 h, L0 ≈ 20 h for two seeds each.
+- **What it would decide:** whether the clause moves from weakened to silent or supported at 2.5 B tokens. FP4 is fake-quant on Ampere, so no other run depends on it.
+- **Why a fine-tune is close to the same arm:** at 98 % of a run the cosine schedule is at 1.01× its floor, so late QAT is in effect "the last steps at the floor learning rate, quantised". Appending those steps to the finished checkpoint differs only by the extra tokens, which a control removes.
+
+Decision:
+1. **Rig `057-qat-finetune-small`** (GPUs idle, DDP as the base runs). From `latest.pt` (model and optimiser state) of `116`/`117` (L0) and `132`/`133` (L5), two arms each:
+   - **quantised:** 192 further steps with ADR-073 §1's fake-quant (FP4 E2M1, groups of 64, STE) on from the first of them;
+   - **control:** the same 192 steps in bf16.
+   - Both at the constant floor learning rate (`lr × min_lr_frac`), continuing the base run's data stream and seed; nothing else changes. Outputs go under the rig's directory; the base runs are read, never written.
+2. **Evals** (full held-out, 5606 windows; the quantised arm scored quantised) at 0, 48, 96 and 192 further steps. Step 0 of the quantised arm is post-training rounding at `small` (rig `053`'s number at this budget).
+3. **Gate inside the rig:** the control's step-0 score must reproduce the base run's final eval to 10⁻⁴ nats on all four checkpoints, or the rig stops (the L0 checkpoints date from September).
+4. **Reading** (pair means over the two seeds, per base; σ = 0.0030, $T$ = 2σ by ADR-013), $\Delta_{96}$ = quantised − control at 96 further steps (2 % of a `small` run, what a from-scratch late arm would get):
+   - $\Delta_{96} \le$ **+0.0059**: the FP4 clause is *supported* for late QAT at `small` on that base;
+   - $\Delta_{96} >$ **+0.0178** (4σ + 2σ): *weakened* at `small` on that base;
+   - **between:** no verdict from this rig, and a from-scratch late-QAT `small` pair on that base is put to the user by its own ADR (L5 first).
+   - Outside the middle band L10b′'s FP4 clause closes at `small` with this reading and no pair is run.
+   - **Beside it:** the curve 0 / 48 / 96 / 192 (is the gap still closing, and at what rate); the control's own drift from the base (the value of 4 % more tokens at the floor rate); quantised − base final; L5 − L0.
+   - The reading is fixed at 96 steps; the 192-step point is reported and takes no verdict.
+5. **Code.** The trainer gains a start-from-checkpoint path with a constant learning rate and a step count (flags only; the default path is unchanged), and one test: zero further steps reproduce the checkpoint's eval, and the bf16 arm's first step equals a resumed step. Built on a branch and merged by the queue, not by hand.
+6. **Queue.** `/mnt/nvme/queue_screen_29.sh` behind `queue_small_15`: merge → ruff + unit suite → rig `057`. No ladder ids are used.
+7. **Cost.** 192 steps: L5 ≈ 34 min bf16, ≈ 41 min quantised; L0 ≈ 23 / ≈ 28 min; two seeds each ≈ 4.2 h, plus 32 full evals ≈ 1 h → **≈ 5 h**, against ≈ 49 h for both pairs.
+
+Not chosen: the from-scratch pairs now (≈ 49 h for a clause nothing depends on, when ≈ 5 h says whether they are needed). The L5 pair alone (≈ 29 h; the fallback if this draft is declined). A longer QAT window at `screen` (a new run per window, and it does not answer the question at 2.5 B tokens). Leaving the clause at `screen` (the two late arms missed by 0.002–0.005 with the gap still closing, so the `screen` reading may be a step-count effect).
+
+Consequences: one trainer path and one test on a branch; ≈ 5 h after `queue_small_15` (≈ Dec 12–13). The arm is appended QAT, not ADR-073's replaced last 2 %: the results state that, and the control carries the difference. Bears on H3 (FP4 clause); touches ADR-073, `01 §8`, L10b′.
+
 ## Proposed / pending
 - **ADR-028** — Unit model revisions from the author's hardware document (`docs/07 §4`): (a) two compute classes per chip — an FF core with a large array ($s_{min,ff}$ = 256–1024) and attention cores with small arrays ($s_{min,attn}$ ≈ 64), hence $\phi_{ff}$, $\phi_{attn}$ as separate scenario inputs; (b) the tile floor is a *row* floor, $N$ = $M$ × (LHS bw / RHS bw) rows per weight tile, with each token contributing 1 + $m$ rows under $m$-token speculation — the scheduler's queues count rows; (c) the reduce leg of the local fabric carries ≥ 16-bit partial sums: `02 §2` traffic becomes $b d\, b_{act} + b d\, b_{sum}$, $b_{sum}$ ≥ 2; (d) full pipelining inside the unit doubles tokens in flight and per-token latency — the Little's-law budget $Z$ of `02 §5.5` carries the factor; (e) router-based unit fabrics are ≤ 50 % link-efficient (avg. 2 hops), torus collectives 100 %: `02 §1`'s "switch" option is not equivalent to a torus; (f) the asymmetric 4×4×4 torus all-gather costs ≈ 3X/(8B) vs ≈ X/(2B) on a flat ring (our derivation from the author's algorithm) — the number S1/S3 must reproduce; (g) the failure domain is the 4-chip ring board, and a failed rail port is bypassed through torus neighbours at ¼ load (`02 §11`); (h) the replica-rounding utilisation floor $\ell / \lceil \ell \rceil$ reported beside the Little's-law model in S4. Also fills `note64.yaml` with the sourced ratios of `docs/07 §6`; absolute $\phi$, $\beta_C$, $\lambda_C$, $\nu_C$ stay placeholders (I4). Bears on H1, H5, H8, H9, H10, H11, H16; changes `02 §1, §2, §5, §11`.
 - **ADR-024** — Parallel prefill mode for long prompts (the author's "less effective mode"): (a) all segments at once with local attention only, global cache filled afterwards from context-poor final vectors; (b) pipelined segments, segment $k+1$ at iteration $j$ attending globally to segment $k$'s iteration-$j$ caches (transient per-iteration global cache during prefill, in-flight depth up to $r$ segments). Both are inference-time modes of a sequentially trained model; E-Q12 evaluates both against sequential prefill on continuation loss and TTFT (S5). If both degrade, a mixed-mode training variant becomes a later ladder step.
@@ -3050,6 +3079,12 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-02 (22:30) — ADR-088 drafted (proposed): H3's FP4 clause at `small` by a QAT fine-tune of the finished checkpoints, rig `057`; `211` running
+- The user asked what to do with the late-QAT `small` pair and chose the recommendation: **ADR-088, proposed**. 192 further steps from `116`/`117`/`132`/`133`'s final checkpoints, quantised (FP4 fake-quant) against a bf16 control at the floor learning rate, read at 96 steps on pair means: supported ≤ +0.0059, weakened > +0.0178, between → a from-scratch late-QAT pair by its own ADR. ≈ 5 h against ≈ 49 h for the pairs.
+- **Nothing built or queued**; on acceptance the trainer path goes on a branch and `/mnt/nvme/queue_screen_29.sh` is armed behind `queue_small_15`.
+- The user also asked whether the queued work is worth covering; answer given: keep all of it (`215` the only arguable cut; `218`/`219` depend on rig `055`'s gate, estimate marginal).
+- `211-eqb-step-ne128-small-s0` at step ≈ 780 of 4768, 15.5 k tok/s, `n_thermal` 0; ETA ≈ 11:45 Dec 4. Next free: ADR-089, rig `058`, ladder id 220, I49.
 
 ### 2026-12-02 (17:00) — ADR-085/086/087 accepted (I46, I47, I48 closed): ADR-062 accepted with $j_b$ = 1; 8 k runs `215`–`217` and the L8e updater + pair `218`/`219` queued behind `queue_small_14`
 - **The user:** "Go with your recommendations and queue them" (on I46 (a), I47 (c), I48 (a) with its 8 k test folded into I47's run). The late-QAT `small` pair had no recommendation and is not queued.
