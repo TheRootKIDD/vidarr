@@ -39,12 +39,12 @@ Research project: an LLM architecture derived from Bjarke Hammersholt Roune's 19
 ## Current phase
 **Phase 3 ladder work (the Embla follow-ups at `small` and 8 k), with Phase 2's simulator calibrated on the rig only.** Phase 0 exited 2026-09-02 and Phase 1 on 2026-11-02 (`docs/03 §5`). This section holds what a session needs to act; the history is `docs/04 §Session log` (condensed here on 2026-12-03, nothing was dropped from the log), the digest is `docs/09`, and per-hypothesis status is `docs/03 §1`.
 
-### Running and queued (updated 2026-12-03)
+### Running and queued (updated 2026-12-04)
 Each queue is `/mnt/nvme/<name>.sh`, logs to `<name>.log`, and waits for its predecessor's `<timestamp> QUEUE DONE` line.
 
 | Queue | Runs | Reads | State |
 |---|---|---|---|
-| `queue_small_13` | `211`/`212` L5-ne128 EQB per step, then the routing probe | H26 clause 3 by ADR-079 §3 vs `138`/`142` | **`211` running since 15:07 Dec 2, ETA ≈ 11:45 Dec 4**; `205`–`210` done |
+| `queue_small_13` | `211`/`212` L5-ne128 EQB per step, then the routing probe | H26 clause 3 by ADR-079 §3 vs `138`/`142` | `211` done: 2.9531, −0.0056 vs `138` (1.9σ), per-seed and provisional (pair supported if `212` ≤ 2.9761, beats only if < 2.9406); **`212` running since 11:55 Dec 4, ETA ≈ 08:45 Dec 6**; `205`–`210` done |
 | `queue_small_14` | `213`/`214` L5f | H25 by ADR-084 §3 vs `132`/`133` | waiting; ≈ to Dec 7 |
 | `queue_screen_28` | merges `l8e-updater` → gate → rig `055` (L8e step-time gate) → rig `056` (8 k sizing) → `215`/`216`/`217` at 8 k | ADR-087 §2; H20 and H21 at 8 k by ADR-086 §3 | waiting; ≈ to Dec 11 |
 | `queue_small_15` | `218`/`219` L8e, only if `post_queue28/l8e_gate` says PASS | H24 by ADR-087 §5 vs `132`/`133` | waiting; ≈ to Dec 12 |

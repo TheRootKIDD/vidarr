@@ -3080,6 +3080,14 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-12-04 (13:00) — `211` EQB per step $N_e$ = 128 `small` seed 0 done: 2.9531, −0.0056 vs `138` (1.9σ); per-seed and provisional (inside H26 clause 3's "supported" band, short of "beats"); `212` running
+- **`211-eqb-step-ne128-small-s0`** (ADR-079) ended 11:55, exit 0: **2.9531**. vs `138` (same seed, L5-ne128) **−0.0056 (1.9σ)**; vs the comparator pair 2.9587 −0.0056. 15.6 k tok/s (0.953× `138`), 44.81 h, 6.26 GiB, `n_thermal` 0 of 476.
+- The `screen` gain (`193`: −0.0119) has halved: the lead is −0.019 at step 500 and flat at −0.006 from step 2000 to the end.
+- **Per-seed and provisional.** ADR-079 §3 reads pair means: supported if `212` ≤ 2.9761; "beats ADR-004's balancer" only if `212` < 2.9406; weakened if `212` > 2.9879.
+- `eqb_err` median 1.1 % (solver test 1 %); the logged iteration ends with 24 effective experts of 128 (95 unused there), the depth partition seen at `screen`. The routing probe runs after `212`.
+- H6 (no verdict): +0.0692 vs the L1 pair, +0.0210 vs the L5-pm pair.
+- `queue_small_13` started **`212-eqb-step-ne128-small-s1`** at 11:55 (15.7 k tok/s; ETA ≈ 08:45 Dec 6), then the routing probe, then `queue_small_14`.
+
 ### 2026-12-03 (01:00) — project description refreshed: `docs/09` rewritten, README status and results table, CLAUDE.md's current-phase section condensed, three stale rows in `03 §1`
 - On the user's go-ahead ("update the project description etc"). No result, verdict, ADR or queue changes.
 - **`docs/09`** rewritten as of 2026-12-03 (it dated from 2026-09-13 and covered `screen` only): verdict per hypothesis, the `small` pair table, what the results say about the note, the systems state, what is queued.
