@@ -55,8 +55,8 @@ Each queue is `/mnt/nvme/<name>.sh`, logs to `<name>.log`, and waits for its pre
 - **No CPU probes beside a DDP run** (they cost it 3–12 %); with the GPUs idle, run probes on GPU.
 - **If rig `055` fails its gate:** the L8e pair does not run, nothing is waived, I46 reopens with the user.
 - A queue that logs ABORT or FAILED, or a run that dies without an END line: diagnose and report; anything needing a code change or an ADR waits for the user.
-- **Next free:** ladder id 220, rig id 058, ADR-089, I49. Burnt ladder ids: 101–105, 118, 123–129, 139; `109` and `182` are partial records (power outages).
-- **Open with the user:** nothing. Proposed and waiting on results: ADR-064 (EQB as default, on `211`/`212`), ADR-065 (L8e beside L8b-pv, on `218`/`219`), ADR-024/028 (Phase 2–3 systems).
+- **Next free:** ladder id 220, rig id 058, ADR-089, I50. Burnt ladder ids: 101–105, 118, 123–129, 139; `109` and `182` are partial records (power outages).
+- **Open with the user:** nothing. **Parked for later (not queued):** I49, a chunked global cache (one $\mathcal{G}$ entry per chunk of tokens; the concept-model / H-Net question), for the post-ladder brainstorm. Proposed and waiting on results: ADR-064 (EQB as default, on `211`/`212`), ADR-065 (L8e beside L8b-pv, on `218`/`219`), ADR-024/028 (Phase 2–3 systems).
 
 ### Reference numbers
 - σ = 0.0030 nats over twelve `small` pairs (2σ 0.0059, 4σ 0.0119; unrounded 0.00296). The same σ is used at `screen` (ADR-066 §1).

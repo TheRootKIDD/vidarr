@@ -2199,6 +2199,22 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **Recommendation:** (a) now, and fold (c) into I47's 8 k run if that is scheduled (one L5h-8k arm with and without the schedule). The loss clause is settled at 2 k; the saving itself is arithmetic until an implementation skips the unread keys, which is S6's work.
   - **State:** nothing queued. No code may land on main before `queue_small_14` ends (≈ Dec 7).
 
+- **I49** *(2026-12-04, the user's question on Large Concept Models and H-Net; **parked: nothing queued, to be picked up later**)* **Should the global cache $\mathcal{G}$ hold one entry per chunk of tokens instead of one per token?** No experiment so far tests a learned tokenizer, variable-rate compression over positions, or a loss in embedding space; every arm runs one vector per BPE token and a next-token loss. The place either idea would enter this architecture is $\mathcal{G}$.
+  - **The idea:** per-iteration attention stays local and per token ($W$ = 512). $\mathcal{G}$ gets one key and value per chunk of $c$ consecutive tokens, pooled from the tokens' cache vectors (L5h's iteration-1 vectors). Global keys per token fall by $c$.
+  - **What exists that bears on it:**
+    - H20 (`207`/`208`): the iteration-1 vector is a better cache entry than the final one (−0.0130, 4.4σ);
+    - H21 (`209`/`210`): six of eight iterations can read only the top 128 keys at no measurable cost;
+    - the copy probes (`205`–`210`): no L5d-family arm retrieves a span from 1.5 k tokens back, so the cache is not used for exact recall today;
+    - H17 (L8b-pv): a signal read once per 16 tokens helped at `small` (−0.0017) and was silent at `medium`;
+    - H13 (L3 family): predicting several tokens from one state was weakened, which cautions against a concept-space loss, not against a pooled cache.
+  - **Options (each needs a new hypothesis in `03` and its own ADR; `screen` before any `small` pair):**
+    - (a) fixed chunks, $c$ ∈ {8, 16}, mean-pooled or with a learned pooling, on L5h against `184`/the L5h pair, with the copy and position-bucket evals of ADR-066 §2;
+    - (b) learned chunk boundaries for $\mathcal{G}$ only (the H-Net mechanism applied to the cache), after (a);
+    - (c) byte-level input or a next-embedding loss: a different model, outside the ladder, and ≈ 4× the positions for byte input on this rig.
+  - **Recommendation:** (a) first, if anything; it is the cheapest and reads directly on H15b and S6 (entries stored, indexed and read per token). Decide after `215`–`217` show how much $\mathcal{G}$'s cost matters at 8 k, and in the post-ladder brainstorm.
+  - **Unknowns:** the loss allowance to state (H21 used 1 % of $L_{ref}$); whether pooling should respect segment boundaries; whether the saving is real only with an implementation that skips, as for H21's reads clause.
+  - **State:** parked by the user on 2026-12-04. No hypothesis number, no ADR, no code, no queue slot.
+
 
 ## Session log
 
@@ -3079,6 +3095,11 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-04 (18:30) — I49 opened and parked: a chunked global cache (the user's question on concept models and H-Net)
+- The user asked whether any experiment bears on Large Concept Models or H-Net. None tests them; H20, H21, H17, H13 and the copy probes bear on their premises (I49 lists how).
+- **I49** records the one place the ideas would enter this design: $\mathcal{G}$ with one entry per chunk of tokens. Parked on the user's instruction: nothing queued, no hypothesis or ADR drafted. Next free: I50.
+- `212-eqb-step-ne128-small-s1` at step ≈ 680 of 4768, 15.6 k tok/s, `n_thermal` 0; ETA ≈ 08:45 Dec 6.
 
 ### 2026-12-04 (13:00) — `211` EQB per step $N_e$ = 128 `small` seed 0 done: 2.9531, −0.0056 vs `138` (1.9σ); per-seed and provisional (inside H26 clause 3's "supported" band, short of "beats"); `212` running
 - **`211-eqb-step-ne128-small-s0`** (ADR-079) ended 11:55, exit 0: **2.9531**. vs `138` (same seed, L5-ne128) **−0.0056 (1.9σ)**; vs the comparator pair 2.9587 −0.0056. 15.6 k tok/s (0.953× `138`), 44.81 h, 6.26 GiB, `n_thermal` 0 of 476.
