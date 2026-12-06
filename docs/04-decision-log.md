@@ -2215,6 +2215,17 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **Unknowns:** the loss allowance to state (H21 used 1 % of $L_{ref}$); whether pooling should respect segment boundaries; whether the saving is real only with an implementation that skips, as for H21's reads clause.
   - **State:** parked by the user on 2026-12-04. No hypothesis number, no ADR, no code, no queue slot.
 
+- **I50** *(2026-12-06, `211`/`212`)* **Per-step EQB is supported at `small` at $N_e$ = 128; ADR-064 (EQB per step replaces ADR-004's bias update as the default balancer) is now the user's to decide.** The pair is 2.9513, −0.0074 vs the L5-ne128 pair (2.5σ): clause 3 supported, "beats" not reached. ADR-079 §4 puts ADR-064 to the user.
+  - **Caveats (ADR-079 §4):** the evidence is $N_e$ = 128 at `small` (two seeds) and $N_e$ = 8 at `screen` (one seed, −0.0042); the solver's share error is 1.1 %, above its own 1 % test; a default change needs new baselines wherever old and new arms are compared; the arm ran 5–6 % slower than `138`/`142` (not a same-commit measurement).
+  - **What it changes in the model:** the pool splits by depth (about half the experts work at four iterations or fewer, 4–8 at all eight), flat over the step. That is a different load pattern for `02`'s placement and for H9/H10's replication arguments than ADR-004's, where nearly every expert works at every depth.
+  - **Options (each by ADR):**
+    - (a) accept ADR-064 for $N_e$ ≥ 128 arms only: new large-pool arms use `eqb_step`; $N_e$ = 8 arms (the L5/L5d/L5h families and all their comparators) keep ADR-004's controller, so no existing pair is orphaned;
+    - (b) accept ADR-064 for every pool size: needs an $N_e$ = 8 `small` pair first (≈ 2 × 14 h) and new comparators for every later L5-family arm;
+    - (c) leave ADR-064 proposed: record the result, keep ADR-004 everywhere, revisit when a large-pool arm is next planned;
+    - (d) fix the solver's share error first (code change, own ADR), then re-screen.
+  - **Recommendation:** (a). The gain is real in sign at two seeds but small (0.25 %), the only `small` evidence is at $N_e$ = 128, and the ladder's remaining arms are $N_e$ = 8, where a default change would cost new baselines for a one-seed `screen` result inside 2σ. Record the depth partition in `02` as an observation for the placement controller whichever option is taken.
+  - **State:** nothing queued. No code may land on main before `queue_screen_29` ends (≈ Dec 12–13).
+
 
 ## Session log
 
@@ -3095,6 +3106,16 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-06 (09:30) — `212` EQB per step $N_e$ = 128 `small` seed 1 done: 2.9494 → EQB-step pair 2.9513, −0.0074 vs the L5-ne128 pair (2.5σ) → H26 clause 3 supported at two seeds, not "beats"; routing probe on both checkpoints; I50 opened (ADR-064); `queue_small_13` done, `213` L5f running
+- **`212-eqb-step-ne128-small-s1`** (ADR-079) ended 08:45, exit 0: **2.9494**, −0.0092 vs `142` (3.1σ). 15.6 k tok/s (0.943× `142`), 44.83 h, 6.26 GiB, `n_thermal` 0 of 476.
+- **EQB-step pair `211`/`212` = 2.9513** (2.9531 / 2.9494; unrounded 2.951287). Δ vs the L5-ne128 pair `138`/`142` (2.9587) = **−0.0074 (2.5σ, −0.25 %)**.
+- **ADR-079 §3:** clause 3 *supported* (Δ ≤ +0.0059, 0.0133 inside). The "beats ADR-004's balancer" line (−0.0119) is not reached, 0.0045 short; both seeds are below their comparator seed (1.9σ, 3.1σ). H6 without a verdict: +0.0674 vs the L1 pair (+2.34 %), +0.0192 vs L5-pm; the arm closes 10 % of L5-ne128's gap to L1.
+- The lead is −0.017 at step 500, −0.008 from step 2000 to the end. `screen` was −0.0119.
+- **Routing probe** (`post_queue_small13/`, both checkpoints): 21–69 effective experts of 128 per iteration, 28–100 not live per iteration, pool flat over the step (127.8–127.9 effective; `138`/`142` 116–118), 4–8 experts live at all eight iterations and 60–63 at four or fewer, cross-iteration correlation −0.14 (`138`/`142` 0.35 / 0.32). The depth partition is sharper than `193`'s at `screen`. `eqb_err` median 1.1 %.
+- **Consequence (ADR-079 §4):** ADR-064 goes to the user with its caveats. Opened as **I50**; nothing queued, no default changed. The `02` placement-controller finding is tied to "beats" and is not triggered by the rule.
+- `queue_small_13` logged QUEUE DONE at 08:45. `queue_small_14` passed its gate (ruff + unit tests at `722bbb2`) and started **`213-l5f-small-s0`** at 08:49 (42.8 k tok/s, 5.66 GiB; ETA ≈ 01:05 Dec 7), then `214` (≈ 17:20 Dec 7).
+- Not project work, recorded because it touched the rig: on Dec 5 a 201 GB download (Mistral Small 4 GGUFs, `/mnt/nvme/models/`) ran for 40 min at lowest priority beside `212`; logged throughput stayed at 15.5–15.7 k tok/s. After the last queue the user wants the dnf exclude on `*nvidia*`/`akmod*` lifted and the system updated; driver and kernel versions go into `06` then.
 
 ### 2026-12-04 (18:30) — I49 opened and parked: a chunked global cache (the user's question on concept models and H-Net)
 - The user asked whether any experiment bears on Large Concept Models or H-Net. None tests them; H20, H21, H17, H13 and the copy probes bear on their premises (I49 lists how).
