@@ -1,0 +1,14 @@
+# Rig 055 (ADR-087 §2): rig 052's method repeated after the rank-partitioned host updater for L8e
+# (branch l8e-updater, merged as 2f5c214). Bears on H24 and P16 (no verdict: a gate).
+# Two 6-step DDP smokes (3.2e6 tokens each), 4 x RTX 3060, micro-batch 4, seed 0, started by
+# /mnt/nvme/queue_screen_28.sh on 2026-12-07 17:12-17:17 with the GPUs otherwise idle, code at the
+# queue's gate commit 2f5c214.
+# Gate (ADR-071 §4, unchanged): L8e's median step_s (steps 2-6) <= 1.25 x L5's, and peak <= 10 GiB per GPU.
+commands:
+  - python -m scripts.train.train --rung L5 --id 055-l8e-updater-sizing/L5 --tokens 3.2e6 --micro-batch 4 --seed 0 --eval-every 1000
+  - python -m scripts.train.train --rung L8e --id 055-l8e-updater-sizing/L8e --tokens 3.2e6 --micro-batch 4 --seed 0 --eval-every 1000
+arms:
+  L5: {}
+  L8e: {memory.engram.enabled: true, memory.engram.rows: 2097152, memory.engram.ngrams: [2, 3], memory.engram.placement: host}
+outputs: each arm's directory holds config.yaml, log.jsonl, summary.json and the trainer's results.md
+log: /mnt/nvme/queue_screen_28.log (lines "rig 055: ..." and "rig 055 gate ...: PASS"); the gate result is in /mnt/nvme/post_queue28/l8e_gate

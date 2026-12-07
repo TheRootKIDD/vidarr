@@ -45,24 +45,23 @@ Each queue is `/mnt/nvme/<name>.sh`, logs to `<name>.log`, and waits for its pre
 | Queue | Runs | Reads | State |
 |---|---|---|---|
 | `queue_small_13` | `211`/`212` L5-ne128 EQB per step, then the routing probe | H26 clause 3 by ADR-079 §3 vs `138`/`142` | **done 2026-12-06**: pair 2.9513, −0.0074 vs `138`/`142` (2.5σ) → H26 clause 3 *supported* at two seeds, not "beats"; ADR-064 with the user (I50) |
-| `queue_small_14` | `213`/`214` L5f | H25 by ADR-084 §3 vs `132`/`133` | `213` done 2026-12-07: 3.0353, −0.0425 vs `132` (beats L5; 21 % of the L5–L1 gap; per-seed, short of "supported"); **`214` running since 00:59 Dec 7 (43.5 k tok/s, ETA ≈ 17:10 Dec 7)**, then `probe_mix` |
-| `queue_screen_28` | merges `l8e-updater` → gate → rig `055` (L8e step-time gate) → rig `056` (8 k sizing) → `215`/`216`/`217` at 8 k | ADR-087 §2; H20 and H21 at 8 k by ADR-086 §3 | waiting; ≈ to Dec 11 |
-| `queue_small_15` | `218`/`219` L8e, only if `post_queue28/l8e_gate` says PASS | H24 by ADR-087 §5 vs `132`/`133` | waiting; ≈ to Dec 12 |
+| `queue_small_14` | `213`/`214` L5f | H25 by ADR-084 §3 vs `132`/`133` | **done 2026-12-07**: pair 3.0341, −0.0407 vs `132`/`133` (13.7σ) → beats L5 at `small`; 21.3 % of the L5–L1 gap → H25 *weakened* at two seeds (0.0011 past the line); a combined arm is with the user (I51) |
+| `queue_screen_28` | merges `l8e-updater` → gate → rig `055` (L8e step-time gate) → rig `056` (8 k sizing) → `215`/`216`/`217` at 8 k | ADR-087 §2; H20 and H21 at 8 k by ADR-086 §3 | merged `2f5c214`; rig `055` **PASS** (1.153×, 4.62 GiB); rig `056` passed (3.97 / 3.98 / 4.21 GiB); **`215` running since 17:30 Dec 7 (≈ 10.7 k tok/s, ETA ≈ 19:00 Dec 8)**, `216` ≈ 20:30 Dec 9, `217` ≈ 00:00 Dec 11, then evals |
+| `queue_small_15` | `218`/`219` L8e, only if `post_queue28/l8e_gate` says PASS | H24 by ADR-087 §5 vs `132`/`133` | waiting; the gate passed, so the pair runs (≈ 16.6 h per seed); ≈ to Dec 12 |
 | `queue_screen_29` | merges `qat-ft` → gate → rig `057` (QAT fine-tune of `116`/`117`/`132`/`133`) | H3's FP4 clause by ADR-088 §4 | waiting; ≈ Dec 12–13 |
 
 - **After the last queue** (user, 2026-12-05): lift the dnf exclude on `*nvidia*`/`akmod*`, update the system with the user, record driver and kernel in `06`, re-check one rung's tokens/s before trusting new throughput numbers.
 - **While a queue runs:** commit docs and experiment write-ups only; never touch `model/`, `scripts/`, `costmodel/` on main. Code goes on a branch that a queue merges and gates.
-- **Branches not to merge by hand:** `l8e-updater` (worktree `../vidarr-l8e`), `qat-ft` (worktree `../vidarr-qatft`). Remove each worktree after its queue logs the merge.
+- **Branch not to merge by hand:** `qat-ft` (worktree `../vidarr-qatft`); remove the worktree after `queue_screen_29` logs the merge. `l8e-updater` was merged by `queue_screen_28` on 2026-12-07 (`2f5c214`) and its worktree removed.
 - **No CPU probes beside a DDP run** (they cost it 3–12 %); with the GPUs idle, run probes on GPU.
-- **If rig `055` fails its gate:** the L8e pair does not run, nothing is waived, I46 reopens with the user.
 - A queue that logs ABORT or FAILED, or a run that dies without an END line: diagnose and report; anything needing a code change or an ADR waits for the user.
-- **Next free:** ladder id 220, rig id 058, ADR-089, I51. Burnt ladder ids: 101–105, 118, 123–129, 139; `109` and `182` are partial records (power outages).
-- **Open with the user:** **I50**: ADR-064 (EQB per step as the default balancer) after `211`/`212`; recommended: accept for $N_e$ ≥ 128 arms only, keep ADR-004 at $N_e$ = 8; nothing queued. **Parked for later (not queued):** I49, a chunked global cache (one $\mathcal{G}$ entry per chunk of tokens; the concept-model / H-Net question), for the post-ladder brainstorm. Proposed and waiting on results: ADR-065 (L8e beside L8b-pv, on `218`/`219`), ADR-024/028 (Phase 2–3 systems).
+- **Next free:** ladder id 220, rig id 058, ADR-089, I52. Burnt ladder ids: 101–105, 118, 123–129, 139; `109` and `182` are partial records (power outages).
+- **Open with the user:** **I51**: a combined arm of L5f with L5c or L5e (ADR-084 §4); recommended: decide in the post-ladder brainstorm; nothing queued. **I50**: ADR-064 (EQB per step as the default balancer) after `211`/`212`; recommended: accept for $N_e$ ≥ 128 arms only, keep ADR-004 at $N_e$ = 8; nothing queued. **Parked for later (not queued):** I49, a chunked global cache (one $\mathcal{G}$ entry per chunk of tokens; the concept-model / H-Net question), for the post-ladder brainstorm. Proposed and waiting on results: ADR-065 (L8e beside L8b-pv, on `218`/`219`), ADR-024/028 (Phase 2–3 systems).
 
 ### Reference numbers
 - σ = 0.0030 nats over twelve `small` pairs (2σ 0.0059, 4σ 0.0119; unrounded 0.00296). The same σ is used at `screen` (ADR-066 §1).
 - $L_{ref}$: `screen` 3.3358 (`100`), `small` 2.9958 (`116`/`117`).
-- `small` pairs: L1 2.8839 (`130`/`119`), L2 2.8851 (`120`/`121`), L5 3.0748 (`132`/`133`), L5-ne128 2.9587 (`138`/`142`), L5-ne128 EQB per step 2.9513 (`211`/`212`), L5-pm 2.9321 (`160`/`161`), L5d-segmean 3.0885 (`205`/`206`, the comparator for L5d-family arms trained after ADR-038), L5h 3.0755 (`207`/`208`, the comparator for new L5d-family arms after ADR-085), L5g 3.0883 (`209`/`210`).
+- `small` pairs: L1 2.8839 (`130`/`119`), L2 2.8851 (`120`/`121`), L5 3.0748 (`132`/`133`), L5-ne128 2.9587 (`138`/`142`), L5-ne128 EQB per step 2.9513 (`211`/`212`), L5-pm 2.9321 (`160`/`161`), L5f 3.0341 (`213`/`214`), L5d-segmean 3.0885 (`205`/`206`, the comparator for L5d-family arms trained after ADR-038), L5h 3.0755 (`207`/`208`, the comparator for new L5d-family arms after ADR-085), L5g 3.0883 (`209`/`210`).
 - `screen` bases: L5 3.3328 (`110`), L5-ne128 3.2232 (`112`), L5d-segmean 3.3443 (`162`), L1 3.2048 (`106`); 8 k: L5 3.3359 (`158`), L5d 3.3611 (`159`).
 - `medium`: L5 2.7250 (`180`), L8b-pv 2.7276 (`181`).
 
@@ -71,8 +70,8 @@ Each queue is `/mnt/nvme/<name>.sh`, logs to `<name>.log`, and waits for its pre
 - **H7** closed silent at `screen` (ADR-046): the ladder keeps fixed $r$ = 8. **H4** closed at `screen` (ADR-048): $g$ = 1 stays.
 - **H17** supported at `small` (L8b-pv), silent at `medium`; the arm stopped (ADR-075). L8/L8q/L8k closed (ADR-057).
 - **H20** loss clause supported at two seeds; ADR-085 makes the bridged cache ($j_b$ = 1) the L5d family's default at 2 k. **H21** loss clause supported at two seeds; the schedule is an S6 input, not a default.
-- **H22** weakened and **H23** not supported, both closed at `screen` (ADR-082, ADR-081). **H24** first clause supported at `screen`, one seed. **H25** silent at `screen`. **H26** clause 3 supported at `small` (two seeds, $N_e$ = 128; −0.0074, not "beats"), clause 1 supported and clause 2 silent pointing against at `screen`. **H3** FP4 clause weakened at `screen` on every arm.
-- Side results: L5c −1.70 % and L5e −0.96 % vs the L5 pair at `small`; I33's aux confound is not measurable (every L5d verdict stands).
+- **H22** weakened and **H23** not supported, both closed at `screen` (ADR-082, ADR-081). **H24** first clause supported at `screen`, one seed. **H25** weakened at `small` (two seeds: L5f beats L5 by 0.0407 but closes 21.3 % of the L5–L1 gap, not 25 %). **H26** clause 3 supported at `small` (two seeds, $N_e$ = 128; −0.0074, not "beats"), clause 1 supported and clause 2 silent pointing against at `screen`. **H3** FP4 clause weakened at `screen` on every arm.
+- Side results: L5c −1.70 %, L5f −1.32 % and L5e −0.96 % vs the L5 pair at `small`; I33's aux confound is not measurable (every L5d verdict stands).
 - **Systems:** `sim/` milestone 1; S0 passed on the rig (`038`); I1 inconclusive on I39 (`039`), so **no S-result may be quoted**; I35 open ($w_{max}$ has no value).
 
 

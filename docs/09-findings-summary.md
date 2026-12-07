@@ -43,7 +43,7 @@ The project takes the 19 points of Bjarke Hammersholt Roune's note "The big-DC M
 | H22 | no positional encoding on the global range | **weakened at `screen`**, closed | +0.0152 (5.1σ) |
 | H23 | ReLU² global attention gives ≥ 90 % exact zeros | **not supported at `screen`**, closed | 53.7 % zeros |
 | H24 | a hashed n-gram table (engram) beats L5 by > 4σ | **supported at `screen`** (one seed) | −0.0772 (26σ) with 1.61 B table parameters, lead shrinking with tokens. `small` pair queued behind a step-time gate |
-| H25 | attention over iterations closes ≥ 25 % of the L5–L1 gap | silent at `screen` | −0.0180 vs L5 (6.0σ) but 14 % of the gap. `small` seed 0 (`213`): −0.0425 vs `132`, 21 % of the gap, provisional; seed 1 running |
+| H25 | attention over iterations closes ≥ 25 % of the L5–L1 gap | **weakened at `small`** (two seeds, narrowly) | L5f beats L5 by 0.0407 (13.7σ) but closes 21.3 % of the gap; the lead is flat from 1 B tokens. `screen`: −0.0180, 14 % |
 | H26 | EQB router balancing | clause 3 supported at `small` (two seeds, 128 experts); clauses 1 and 2 read at `screen` only | per-step EQB is 0.25 % better than the bias controller with no aux loss (2.5σ, short of the "beats" line) and splits the pool by depth; the default change is with the user (I50) |
 | H1, H5, H9–H11, H14, H16, H18 | systems claims | not yet testable | wait on the simulator's calibration (§5) |
 
@@ -101,4 +101,4 @@ Thermal throttling invalidated the first throughput table (I21–I23); after the
 
 ## 8. Running and next (to ≈ 2026-12-13)
 
-In queue order: the L5f pair (`213`/`214`, H25); three 8 k runs (`215`–`217`: H20 and H21 at 8 k); the L8e pair (`218`/`219`, H24) if its host-update step time passes the gate; a QAT fine-tune of the finished `small` checkpoints (rig `057`, H3). After that the open choices are the simulator's second calibration point, the remaining ladder rungs (L9, L10a, L11, L4), and the findings brainstorm before any further `medium` run (I28).
+In queue order: three 8 k runs (`215`–`217`: H20 and H21 at 8 k); the L8e pair (`218`/`219`, H24) (its host-update step time passed the gate in rig `055`: 1.153× L5's step); a QAT fine-tune of the finished `small` checkpoints (rig `057`, H3). After that the open choices are the simulator's second calibration point, the remaining ladder rungs (L9, L10a, L11, L4), and the findings brainstorm before any further `medium` run (I28).

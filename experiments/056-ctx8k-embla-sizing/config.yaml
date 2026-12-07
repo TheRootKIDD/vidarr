@@ -1,0 +1,13 @@
+# Rig 056 (ADR-086 §2): sizing of the three 8 k arms before runs 215/216/217. Bears on H20 and H21
+# at 8 k (no verdict: a memory gate and a wall-clock estimate).
+# Three optimiser steps of each arm (1.57e6 tokens), context 8192, micro-batch 1 x accumulation 16,
+# batch 524,288 tokens, 4 x RTX 3060, DDP, seed 0, started by /mnt/nvme/queue_screen_28.sh on
+# 2026-12-07 17:17-17:30 with the GPUs otherwise idle, code at the queue's gate commit 2f5c214.
+# Gate in the queue: peak <= 10 GiB per GPU for every arm; otherwise none of 215/216/217 runs.
+# Each arm's exact command and resolved config are in its sub-directory's config.yaml.
+arms:
+  l5d: {rung: L5d, set: {context: 8192, experts.d_ff: 896}}                      # 215-l5d-segmean-8k-screen
+  l5h-jb1: {rung: L5h-jb1, set: {context: 8192, experts.d_ff: 896}}              # 216-l5h-jb1-8k-screen
+  l5h-jb1-fsss: {rung: L5h-jb1, set: {context: 8192, experts.d_ff: 896, attention.schedule: [F, S, S, S, F, S, S, S], attention.k_sel: 128}}  # 217-l5h-jb1-fsss-8k-screen
+outputs: each arm's directory holds config.yaml, log.jsonl, summary.json (train.log is not committed)
+log: /mnt/nvme/queue_screen_28.log (lines "rig 056 ...")

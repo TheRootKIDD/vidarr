@@ -2232,6 +2232,16 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **Recommendation:** (a). The gain is real in sign at two seeds but small (0.25 %), the only `small` evidence is at $N_e$ = 128, and the ladder's remaining arms are $N_e$ = 8, where a default change would cost new baselines for a one-seed `screen` result inside 2σ. Record the depth partition in `02` as an observation for the placement controller whichever option is taken.
   - **State:** nothing queued. No code may land on main before `queue_screen_29` ends (≈ Dec 12–13).
 
+- **I51** *(2026-12-07, `213`/`214`)* **L5f beats L5 at `small` (pair 3.0341, −0.0407, 13.7σ) without meeting H25 (21.3 % of the L5–L1 gap; *weakened*, 0.0011 past the line). ADR-084 §4 makes it a candidate component for a combined arm with L5c or L5e. Should one be run?**
+  - **What exists:** three arms beat the L5 pair at `small`, each alone: L5c −1.70 %, L5f −1.32 %, L5e −0.96 %. No two have been combined, so whether the gains add is unmeasured. L5f's lead is flat from step 2000 and its mix drifts towards a plain chain with tokens; it costs 11.6 % of throughput and 1.80 GiB.
+  - **Options (each by ADR; a combined preset is new code, so `screen` first, and nothing lands on main before `queue_screen_29` ends):**
+    - (a) L5f + L5c at `screen` against `110`, `198` and L5c's `screen` run: the two largest gains;
+    - (b) L5f + L5e at `screen`;
+    - (c) decide in the post-ladder brainstorm, with the 8 k, L8e and QAT results in hand;
+    - (d) close L5f as a side result and run no combination.
+  - **Recommendation:** (c). No slot is free before ≈ Dec 13, the three mechanisms have to be checked for compatibility in the ADR, and the question that matters for H6 (does any combination close the gap to L1, which the best single arm leaves 79 % open) is a brainstorm question.
+  - **State:** nothing queued; no ADR drafted.
+
 
 ## Session log
 
@@ -3112,6 +3122,19 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-07 (18:30) — `214` L5f `small` seed 1 done: 3.0329 → L5f pair 3.0341, −0.0407 vs the L5 pair (13.7σ): beats L5, 21.3 % of the gap → H25 weakened at two seeds; rig `055` gate PASS (1.153×); rig `056` in; `l8e-updater` merged; `215` running; I51 opened
+- **`214-l5f-small-s1`** (ADR-084): **3.0329**, −0.0389 vs `133`. **Pair `213`/`214` = 3.0341** (unrounded 3.034062), **Δ = −0.0407** vs the L5 pair (−1.32 %, 13.7σ).
+  - **Beats L5 at `small`** (line −0.0119).
+  - **H25 weakened at two seeds:** 21.3 % of the 0.1909 gap against 25 %; Δ is 0.0011 (0.4σ) past the −0.0418 line and 0.0129 short of "supported". The rule is applied as written.
+  - The pair lead is −0.041 from step 2000, flat within ±0.001; the share of the gap closed falls with tokens.
+  - **`probe_mix`** (both seeds, within 0.03 of each other): each iteration puts 0.69–0.83 on the update just before it, more than `198` at `screen` (0.55–0.83); the final blocks 0.34–0.37 on $u_8$ against 0.21. The mix moves towards a plain chain.
+  - Run health: 16.14 h, 43.5 k tok/s (0.884× `133`), 5.66 GiB, `n_thermal` 0 of 476.
+- **I51** opened (ADR-084 §4): a combined arm of L5f with L5c or L5e; recommended: decide in the brainstorm. Nothing queued.
+- **`queue_small_14` QUEUE DONE 17:08.** `queue_screen_28`: **merged `l8e-updater` → `2f5c214`** (17:12), ruff + unit tests pass; worktree `../vidarr-l8e` removed.
+- **Rig `055-l8e-updater-sizing`** (ADR-087 §2): L5 10.88 s, L8e **12.54 s = 1.153×** (gate 1.25×), 4.62 GiB → **gate PASS**. Update 4.05 → 1.32 s, scatter 0.92 → 0.20 s, remainder 1.58 → 0.13 s against rig `052`. `218`/`219` will run (≈ 16.6 h per seed). I46 stays closed.
+- **Rig `056-ctx8k-embla-sizing`** (ADR-086 §2): `l5d` 3.97 GiB / 11.5 k tok/s, `l5h-jb1` 3.98 / 11.5 k, `l5h-jb1-fsss` 4.21 / 10.6 k (0.921×) → gate passed. Projected `215` ≈ 25.4 h, `216` ≈ 25.5 h, `217` ≈ 27.5 h.
+- `215-l5d-segmean-8k-screen` started 17:30 (10.7 k tok/s at step 30); ETA ≈ 19:00 Dec 8; `216` ≈ 20:30 Dec 9; `217` ≈ 00:00 Dec 11. Next free: ladder id 220, rig `058`, ADR-089, I52.
 
 ### 2026-12-07 (02:10) — `213` L5f `small` seed 0 done: 3.0353, −0.0425 vs `132` (14σ, beats L5), 21 % of the L5–L1 gap; per-seed and provisional, short of H25's "supported" line; `214` running
 - **`213-l5f-small-s0`** (ADR-084): **3.0353**, −0.0425 vs `132` and −0.0395 vs the L5 pair (3.0748). Beats L5 on this seed (line −0.0119). H25 per seed: 21.6 % of `132` − `130`, 20.7 % of the pair gap, against 25 %; −0.0395 is 0.0023 on the "weakened" side of −0.0418, −0.0425 is 0.0007 inside the silent band; both are ≥ 0.011 short of "supported" (−0.0536). No verdict from one seed.
