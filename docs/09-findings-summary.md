@@ -44,7 +44,7 @@ The project takes the 19 points of Bjarke Hammersholt Roune's note "The big-DC M
 | H23 | ReLU² global attention gives ≥ 90 % exact zeros | **not supported at `screen`**, closed | 53.7 % zeros |
 | H24 | a hashed n-gram table (engram) beats L5 by > 4σ | **supported at `screen`** (one seed) | −0.0772 (26σ) with 1.61 B table parameters, lead shrinking with tokens. `small` pair queued behind a step-time gate |
 | H25 | attention over iterations closes ≥ 25 % of the L5–L1 gap | **weakened at `small`** (two seeds, narrowly) | L5f beats L5 by 0.0407 (13.7σ) but closes 21.3 % of the gap; the lead is flat from 1 B tokens. `screen`: −0.0180, 14 % |
-| H26 | EQB router balancing | clause 3 supported at `small` (two seeds, 128 experts); clauses 1 and 2 read at `screen` only | per-step EQB is 0.25 % better than the bias controller with no aux loss (2.5σ, short of the "beats" line) and splits the pool by depth; the default change is with the user (I50) |
+| H26 | EQB router balancing | clause 3 supported at `small` (two seeds, 128 experts); clauses 1 and 2 read at `screen` only | per-step EQB is 0.25 % better than the bias controller with no aux loss (2.5σ, short of the "beats" line) and splits the pool by depth; accepted as the default for arms with 128 or more experts only (ADR-089); 8-expert arms keep the bias controller |
 | H1, H5, H9–H11, H14, H16, H18 | systems claims | not yet testable | wait on the simulator's calibration (§5) |
 
 ## 3. Results at `small` (2.5 B tokens, pair means)

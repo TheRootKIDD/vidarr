@@ -37,6 +37,8 @@ Both live in `costmodel.expert_step()`; the simulator's per-expert queue uses $b
 ## 4. Placement controller
 Inputs: windowed co-activation matrix $A_{ii'}$ (from router logs), per-expert load $\lambda_i$, unit capacities, tenant constraints. Objective: minimise expected upper-tier traffic (graph partitioning of $A$ over leaves) subject to load balance. Replicate experts whose $\lambda_i$ exceeds one unit's throughput; migrate at a bounded rate (moving an expert costs $3 d\, d_{ff} L_e\, b_w$ bytes). Precedent: DeepSeek's EPLB (static per-phase replication/placement). Re-run every $T_{place}$; the simulator measures utilisation loss between re-placements.
 
+**Observation (ADR-089, `211`/`212`; not an S-result):** with per-step EQB at $N_e$ = 128 the pool splits by depth: about half the experts work at four iterations or fewer and 4–8 at all eight, with cross-iteration load correlation −0.14 against 0.32–0.35 under ADR-004's bias update. Per-expert load then depends on the depth mix of the tokens in flight, which the placement inputs above ($\lambda_i$, $A_{ii'}$) must be windowed to see, and which changes the replication argument behind H9/H10. Unmeasured in `sim/`.
+
 ## 5. Continuous scheduler (P11)
 
 ### 5.1 Entities
