@@ -45,7 +45,7 @@ Each queue is `/mnt/nvme/<name>.sh`, logs to `<name>.log`, and waits for its pre
 | Queue | Runs | Reads | State |
 |---|---|---|---|
 | `queue_small_13` | `211`/`212` L5-ne128 EQB per step, then the routing probe | H26 clause 3 by ADR-079 §3 vs `138`/`142` | **done 2026-12-06**: pair 2.9513, −0.0074 vs `138`/`142` (2.5σ) → H26 clause 3 *supported* at two seeds, not "beats"; ADR-064 accepted for $N_e$ ≥ 128 only (ADR-089) |
-| `queue_small_14` | `213`/`214` L5f | H25 by ADR-084 §3 vs `132`/`133` | **done 2026-12-07**: pair 3.0341, −0.0407 vs `132`/`133` (13.7σ) → beats L5 at `small`; 21.3 % of the L5–L1 gap → H25 *weakened* at two seeds (0.0011 past the line); a combined arm is with the user (I51) |
+| `queue_small_14` | `213`/`214` L5f | H25 by ADR-084 §3 vs `132`/`133` | **done 2026-12-07**: pair 3.0341, −0.0407 vs `132`/`133` (13.7σ) → beats L5 at `small`; 21.3 % of the L5–L1 gap → H25 *weakened* at two seeds (0.0011 past the line); a combined arm is parked for the brainstorm (I51) |
 | `queue_screen_28` | merges `l8e-updater` → gate → rig `055` (L8e step-time gate) → rig `056` (8 k sizing) → `215`/`216`/`217` at 8 k | ADR-087 §2; H20 and H21 at 8 k by ADR-086 §3 | merged `2f5c214`; rig `055` **PASS** (1.153×, 4.62 GiB); rig `056` passed (3.97 / 3.98 / 4.21 GiB); **`215` running since 17:30 Dec 7 (≈ 10.7 k tok/s, ETA ≈ 19:00 Dec 8)**, `216` ≈ 20:30 Dec 9, `217` ≈ 00:00 Dec 11, then evals |
 | `queue_small_15` | `218`/`219` L8e, only if `post_queue28/l8e_gate` says PASS | H24 by ADR-087 §5 vs `132`/`133` | waiting; the gate passed, so the pair runs (≈ 16.6 h per seed); ≈ to Dec 12 |
 | `queue_screen_29` | merges `qat-ft` → gate → rig `057` (QAT fine-tune of `116`/`117`/`132`/`133`) | H3's FP4 clause by ADR-088 §4 | waiting; ≈ Dec 12–13 |
@@ -56,7 +56,7 @@ Each queue is `/mnt/nvme/<name>.sh`, logs to `<name>.log`, and waits for its pre
 - **No CPU probes beside a DDP run** (they cost it 3–12 %); with the GPUs idle, run probes on GPU.
 - A queue that logs ABORT or FAILED, or a run that dies without an END line: diagnose and report; anything needing a code change or an ADR waits for the user.
 - **Next free:** ladder id 220, rig id 058, ADR-090, I52. Burnt ladder ids: 101–105, 118, 123–129, 139; `109` and `182` are partial records (power outages).
-- **Open with the user:** **I51**: a combined arm of L5f with L5c or L5e (ADR-084 §4); recommended: decide in the post-ladder brainstorm; nothing queued. **Parked for later (not queued):** I49, a chunked global cache (one $\mathcal{G}$ entry per chunk of tokens; the concept-model / H-Net question), for the post-ladder brainstorm. Proposed and waiting on results: ADR-065 (L8e beside L8b-pv, on `218`/`219`), ADR-024/028 (Phase 2–3 systems).
+- **Open with the user:** nothing. **Parked for the post-ladder brainstorm (not queued):** I51, a combined arm of L5f with L5c or L5e (ADR-084 §4; the user, 2026-12-07); I49, a chunked global cache (one $\mathcal{G}$ entry per chunk of tokens; the concept-model / H-Net question), for the post-ladder brainstorm. Proposed and waiting on results: ADR-065 (L8e beside L8b-pv, on `218`/`219`), ADR-024/028 (Phase 2–3 systems).
 
 ### Reference numbers
 - σ = 0.0030 nats over twelve `small` pairs (2σ 0.0059, 4σ 0.0119; unrounded 0.00296). The same σ is used at `screen` (ADR-066 §1).
