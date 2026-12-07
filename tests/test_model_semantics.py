@@ -1795,6 +1795,54 @@ def test_engram_host_lazy_adam_first_step_equals_dense_adam() -> None:
         he.close()
 
 
+def test_engram_host_owner_partitioned_update_equals_the_one_process_updater() -> None:
+    """ADR-087: `world` ranks, each applying the rows it owns (row % world), give bit for bit
+    the state the one-process updater of ADR-071 gave; the exchange buffers grow when needed."""
+    import dataclasses as dc
+    from types import SimpleNamespace
+
+    from scripts.train.engram_host import HostEngram
+
+    world, d, n_ord = 4, 8, 2
+    cfg = dc.replace(ladder("L8e").engram, rows=64)
+    hosts = [HostEngram(cfg, d, "pytest-engram-ranks", r, world, seed=0) for r in range(world)]
+    try:
+        gen = torch.Generator().manual_seed(1)
+        master, m, v = hosts[0].master.clone(), torch.zeros(64, d), torch.zeros(64, d)
+        lr, (b1, b2), eps = 1e-2, (0.9, 0.95), 1e-8
+        for step, tokens in enumerate((5, 23, 11), start=1):  # 23 > 5: the buffers must grow
+            parts = []
+            for h in hosts:
+                pending = []
+                for _ in range(2):  # two forwards per step (accumulation)
+                    ids = torch.randint(0, 64, (1, tokens, n_ord), generator=gen)
+                    rows = torch.zeros(1, tokens, d, requires_grad=True)
+                    rows.grad = torch.randn(1, tokens, d, generator=gen)
+                    pending.append((ids, rows))
+                # the reference: ADR-071's rank-side sum, then rank 0's merge of all ranks
+                flat = torch.cat([i.reshape(-1) for i, _ in pending])
+                gr = torch.cat([r.grad.reshape(-1, d) for _, r in pending])
+                uid, inv = torch.unique(flat, return_inverse=True)
+                acc = torch.zeros(uid.numel(), d).index_add_(0, inv, gr.repeat_interleave(n_ord, 0))
+                parts.append((uid, acc / world))
+                h.scatter(SimpleNamespace(pending=pending))
+            for h in hosts:
+                h.apply(lr, (b1, b2), eps)
+            u, inv = torch.unique(torch.cat([p_[0] for p_ in parts]), return_inverse=True)
+            g = torch.zeros(u.numel(), d).index_add_(0, inv, torch.cat([p_[1] for p_ in parts]))
+            mu = m[u].mul_(b1).add_(g, alpha=1 - b1)
+            vu = v[u].mul_(b2).addcmul_(g, g, value=1 - b2)
+            m[u], v[u] = mu, vu
+            mhat, vhat = mu / (1 - b1**step), vu / (1 - b2**step)
+            master[u] = master[u] - lr * mhat / (vhat.sqrt() + eps)
+            assert int(hosts[0].touched.sum()) == u.numel()
+            assert torch.equal(hosts[0].m, m) and torch.equal(hosts[0].v, v)
+            assert torch.equal(hosts[0].master, master)
+            assert torch.equal(hosts[0].values, master.to(torch.bfloat16))
+    finally:
+        hosts[0].close()
+
+
 # ---- ADR-072: L5f (attention residuals over iterations) ------------------------------------
 def test_l5f_mix_is_uniform_at_init_and_learns() -> None:
     torch.manual_seed(0)
