@@ -43,7 +43,7 @@ The project takes the 19 points of Bjarke Hammersholt Roune's note "The big-DC M
 | H22 | no positional encoding on the global range | **weakened at `screen`**, closed | +0.0152 (5.1σ) |
 | H23 | ReLU² global attention gives ≥ 90 % exact zeros | **not supported at `screen`**, closed | 53.7 % zeros |
 | H24 | a hashed n-gram table (engram) beats L5 by > 4σ | **supported at `screen`** (one seed) | −0.0772 (26σ) with 1.61 B table parameters, lead shrinking with tokens. `small` pair queued behind a step-time gate |
-| H25 | attention over iterations closes ≥ 25 % of the L5–L1 gap | silent at `screen` | −0.0180 vs L5 (6.0σ) but 14 % of the gap. `small` pair queued |
+| H25 | attention over iterations closes ≥ 25 % of the L5–L1 gap | silent at `screen` | −0.0180 vs L5 (6.0σ) but 14 % of the gap. `small` seed 0 (`213`): −0.0425 vs `132`, 21 % of the gap, provisional; seed 1 running |
 | H26 | EQB router balancing | clause 3 supported at `small` (two seeds, 128 experts); clauses 1 and 2 read at `screen` only | per-step EQB is 0.25 % better than the bias controller with no aux loss (2.5σ, short of the "beats" line) and splits the pool by depth; the default change is with the user (I50) |
 | H1, H5, H9–H11, H14, H16, H18 | systems claims | not yet testable | wait on the simulator's calibration (§5) |
 

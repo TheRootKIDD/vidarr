@@ -3113,6 +3113,13 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-12-07 (02:10) — `213` L5f `small` seed 0 done: 3.0353, −0.0425 vs `132` (14σ, beats L5), 21 % of the L5–L1 gap; per-seed and provisional, short of H25's "supported" line; `214` running
+- **`213-l5f-small-s0`** (ADR-084): **3.0353**, −0.0425 vs `132` and −0.0395 vs the L5 pair (3.0748). Beats L5 on this seed (line −0.0119). H25 per seed: 21.6 % of `132` − `130`, 20.7 % of the pair gap, against 25 %; −0.0395 is 0.0023 on the "weakened" side of −0.0418, −0.0425 is 0.0007 inside the silent band; both are ≥ 0.011 short of "supported" (−0.0536). No verdict from one seed.
+- **Curve:** behind `132` at step 300, ahead from ≈ 500, −0.042 by step 2000 and flat within ±0.001 of −0.043 to the end; the share of the gap closed falls from 26 % (step 1000) to 21.6 % because L1 keeps pulling away from L5. `198` at `screen` was −0.0180.
+- **For the pair:** supported needs `214` ≤ 3.0071; weakened if `214` > 3.0307; silent between. The same gain as seed 0 gives 3.0292 → *silent*.
+- **Run health:** 16.17 h, 43.5 k tok/s (0.883× `132`), 5.66 GiB (+1.80), `n_thermal` 0 of 476, 0.06 % unaccounted.
+- `214-l5f-small-s1` started 00:59 Dec 7 (43.5 k tok/s); ETA ≈ 17:10 Dec 7, then `probe_mix` on both seeds, then `queue_screen_28`.
+
 ### 2026-12-06 (18:20) — I49: reading of the H-Net paper added for the brainstorm
 - The user asked for a take on training an LLM from scratch by arXiv 2507.07955 (H-Net). Read from the paper's HTML (v2), including its efficiency and limitations text.
 - Recorded under **I49**: the claims with the authors' numbers, the crossover points (≈ 30–100 B bytes) against this rig's 10 B-byte `small` budget, the stated ≈ 2× training slowdown and dynamic memory, and the take: byte-level input (option c) stays out; the boundary mechanism applied to $\mathcal{G}$ (option b) is the part to test, after fixed chunks (a). I49 stays parked; nothing queued, no hypothesis or ADR.
