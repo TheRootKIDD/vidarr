@@ -3123,7 +3123,7 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
-### 2026-12-07 (18:30) — `214` L5f `small` seed 1 done: 3.0329 → L5f pair 3.0341, −0.0407 vs the L5 pair (13.7σ): beats L5, 21.3 % of the gap → H25 weakened at two seeds; rig `055` gate PASS (1.153×); rig `056` in; `l8e-updater` merged; `215` running; I51 opened
+### 2026-12-07 (18:00) — `214` L5f `small` seed 1 done: 3.0329 → L5f pair 3.0341, −0.0407 vs the L5 pair (13.7σ): beats L5, 21.3 % of the gap → H25 weakened at two seeds; rig `055` gate PASS (1.153×); rig `056` in; `l8e-updater` merged; `215` running; I51 opened
 - **`214-l5f-small-s1`** (ADR-084): **3.0329**, −0.0389 vs `133`. **Pair `213`/`214` = 3.0341** (unrounded 3.034062), **Δ = −0.0407** vs the L5 pair (−1.32 %, 13.7σ).
   - **Beats L5 at `small`** (line −0.0119).
   - **H25 weakened at two seeds:** 21.3 % of the 0.1909 gap against 25 %; Δ is 0.0011 (0.4σ) past the −0.0418 line and 0.0129 short of "supported". The rule is applied as written.
