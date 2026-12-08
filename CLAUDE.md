@@ -39,15 +39,15 @@ Research project: an LLM architecture derived from Bjarke Hammersholt Roune's 19
 ## Current phase
 **Phase 3 ladder work (the Embla follow-ups at `small` and 8 k), with Phase 2's simulator calibrated on the rig only.** Phase 0 exited 2026-09-02 and Phase 1 on 2026-11-02 (`docs/03 §5`). This section holds what a session needs to act; the history is `docs/04 §Session log` (condensed here on 2026-12-03, nothing was dropped from the log), the digest is `docs/09`, and per-hypothesis status is `docs/03 §1`.
 
-### Running and queued (updated 2026-12-07)
+### Running and queued (updated 2026-12-08)
 Each queue is `/mnt/nvme/<name>.sh`, logs to `<name>.log`, and waits for its predecessor's `<timestamp> QUEUE DONE` line.
 
 | Queue | Runs | Reads | State |
 |---|---|---|---|
 | `queue_small_13` | `211`/`212` L5-ne128 EQB per step, then the routing probe | H26 clause 3 by ADR-079 §3 vs `138`/`142` | **done 2026-12-06**: pair 2.9513, −0.0074 vs `138`/`142` (2.5σ) → H26 clause 3 *supported* at two seeds, not "beats"; ADR-064 accepted for $N_e$ ≥ 128 only (ADR-089) |
 | `queue_small_14` | `213`/`214` L5f | H25 by ADR-084 §3 vs `132`/`133` | **done 2026-12-07**: pair 3.0341, −0.0407 vs `132`/`133` (13.7σ) → beats L5 at `small`; 21.3 % of the L5–L1 gap → H25 *weakened* at two seeds (0.0011 past the line); a combined arm is parked for the brainstorm (I51) |
-| `queue_screen_28` | merges `l8e-updater` → gate → rig `055` (L8e step-time gate) → rig `056` (8 k sizing) → `215`/`216`/`217` at 8 k | ADR-087 §2; H20 and H21 at 8 k by ADR-086 §3 | merged `2f5c214`; rig `055` **PASS** (1.153×, 4.62 GiB); rig `056` passed (3.97 / 3.98 / 4.21 GiB); **`215` running since 17:30 Dec 7 (≈ 10.7 k tok/s, ETA ≈ 19:00 Dec 8)**, `216` ≈ 20:30 Dec 9, `217` ≈ 00:00 Dec 11, then evals |
-| `queue_small_15` | `218`/`219` L8e, only if `post_queue28/l8e_gate` says PASS | H24 by ADR-087 §5 vs `132`/`133` | waiting; the gate passed, so the pair runs (≈ 16.6 h per seed); ≈ to Dec 12 |
+| `queue_screen_28` | merges `l8e-updater` → gate → rig `055` (L8e step-time gate) → rig `056` (8 k sizing) → `215`/`216`/`217` at 8 k | ADR-087 §2; H20 and H21 at 8 k by ADR-086 §3 | merged `2f5c214`; rig `055` **PASS** (1.153×, 4.62 GiB); rig `056` passed (3.97 / 3.98 / 4.21 GiB); **`215` done 2026-12-08: 3.3549** (−0.0062 vs `159`, 2.1σ, no question; +0.0190 vs `158`, H15a's 8 k end stays supported; 26.0 h); **`216` running since 19:30 Dec 8 (ETA ≈ 21:30 Dec 9)**; `217` ≈ 01:45 Dec 11, then evals |
+| `queue_small_15` | `218`/`219` L8e, only if `post_queue28/l8e_gate` says PASS | H24 by ADR-087 §5 vs `132`/`133` | waiting; the gate passed, so the pair runs (≈ 16.6 h per seed); ≈ Dec 11–12 |
 | `queue_screen_29` | merges `qat-ft` → gate → rig `057` (QAT fine-tune of `116`/`117`/`132`/`133`) | H3's FP4 clause by ADR-088 §4 | waiting; ≈ Dec 12–13 |
 
 - **After the last queue** (user, 2026-12-05): lift the dnf exclude on `*nvidia*`/`akmod*`, update the system with the user, record driver and kernel in `06`, re-check one rung's tokens/s before trusting new throughput numbers.
@@ -62,7 +62,7 @@ Each queue is `/mnt/nvme/<name>.sh`, logs to `<name>.log`, and waits for its pre
 - σ = 0.0030 nats over twelve `small` pairs (2σ 0.0059, 4σ 0.0119; unrounded 0.00296). The same σ is used at `screen` (ADR-066 §1).
 - $L_{ref}$: `screen` 3.3358 (`100`), `small` 2.9958 (`116`/`117`).
 - `small` pairs: L1 2.8839 (`130`/`119`), L2 2.8851 (`120`/`121`), L5 3.0748 (`132`/`133`), L5-ne128 2.9587 (`138`/`142`), L5-ne128 EQB per step 2.9513 (`211`/`212`), L5-pm 2.9321 (`160`/`161`), L5f 3.0341 (`213`/`214`), L5d-segmean 3.0885 (`205`/`206`, the comparator for L5d-family arms trained after ADR-038), L5h 3.0755 (`207`/`208`, the comparator for new L5d-family arms after ADR-085), L5g 3.0883 (`209`/`210`).
-- `screen` bases: L5 3.3328 (`110`), L5-ne128 3.2232 (`112`), L5d-segmean 3.3443 (`162`), L1 3.2048 (`106`); 8 k: L5 3.3359 (`158`), L5d 3.3611 (`159`).
+- `screen` bases: L5 3.3328 (`110`), L5-ne128 3.2232 (`112`), L5d-segmean 3.3443 (`162`), L1 3.2048 (`106`); 8 k: L5 3.3359 (`158`), L5d 3.3611 (`159`, aux summed), L5d-segmean 3.3549 (`215`, the comparator for `216`/`217`).
 - `medium`: L5 2.7250 (`180`), L8b-pv 2.7276 (`181`).
 
 ### Verdicts so far

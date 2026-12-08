@@ -101,4 +101,4 @@ Thermal throttling invalidated the first throughput table (I21–I23); after the
 
 ## 8. Running and next (to ≈ 2026-12-13)
 
-In queue order: three 8 k runs (`215`–`217`: H20 and H21 at 8 k); the L8e pair (`218`/`219`, H24) (its host-update step time passed the gate in rig `055`: 1.153× L5's step); a QAT fine-tune of the finished `small` checkpoints (rig `057`, H3). After that the open choices are the simulator's second calibration point, the remaining ladder rungs (L9, L10a, L11, L4), and the findings brainstorm before any further `medium` run (I28).
+In queue order: three 8 k runs (`215`–`217`: H20 and H21 at 8 k; `215`, the comparator, ended at 3.3549, 0.57 % above L5 at 8 k); the L8e pair (`218`/`219`, H24) (its host-update step time passed the gate in rig `055`: 1.153× L5's step); a QAT fine-tune of the finished `small` checkpoints (rig `057`, H3). After that the open choices are the simulator's second calibration point, the remaining ladder rungs (L9, L10a, L11, L4), and the findings brainstorm before any further `medium` run (I28).

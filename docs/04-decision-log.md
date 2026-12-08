@@ -3141,6 +3141,13 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-12-08 (20:00) — `215` L5d-segmean at 8 k done: 3.3549, the comparator for `216`/`217`; −0.0062 vs `159` (2.1σ, no question), +0.0190 vs `158` (H15a's 8 k end stays supported); `216` running
+- **`215-l5d-segmean-8k-screen`** (ADR-086 §1): 3.3549 nats (unrounded 3.354865), seed 0, 26.00 h, 10.73 k tok/s, 3.97 GiB, `n_thermal` 0 of 190 records, 0.01 % of wall-clock unaccounted.
+- **Beside the verdicts (ADR-086 §3):** `215` − `159` = −0.0062 (2.1σ): I33's size at 8 k is under the 4σ line, so no question is recorded and no L5d verdict is rewritten. `215` − `158` = +0.0190 (+0.57 %, 6.4σ, T = 0.0667): H15a's 8 k end stays supported at one seed, with a smaller cost than `159` showed (+0.76 %).
+- **H20 and H21 at 8 k: silent** until `216` and `217`. `216` meets H20's loss clause at one seed if ≤ 3.4275 and beats L5d if < 3.3430.
+- `queue_screen_28` started `216-l5h-jb1-8k-screen` at 19:30 (11.0 k tok/s over its first steps, 3.98 GiB); ETA ≈ 21:30 Dec 9; `217` ≈ 01:45 Dec 11, then the evals in `post_queue28/`.
+- The hourly loop was re-armed on 2026-12-08 (session cron `22576b43`, expires ≈ Dec 15).
+
 ### 2026-12-07 (22:00) — I51 parked for the post-ladder brainstorm (the user, option (c))
 - The user took I51's recommended option: whether to run a combined arm of L5f with L5c or L5e is decided in the post-ladder brainstorm. No ADR is written, nothing is queued, and no preset is added; L5f stays recorded as a side result (−1.32 % vs L5 at `small`) and H25 stays weakened.
 - Nothing is open with the user now. Parked for the brainstorm: I28, I49, I51.
