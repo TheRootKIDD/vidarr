@@ -3141,6 +3141,13 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-12-09 (22:00) — `216` L5h ($j_b$ = 1) at 8 k done: 3.3248, −0.0301 vs `215` (10.2σ) → H20's loss clause supported at 8 k at one seed, beats L5d-8k; `217` running
+- **`216-l5h-jb1-8k-screen`** (ADR-086 §1): 3.3248 nats (unrounded 3.324808), seed 0, 26.02 h, 10.72 k tok/s (0.999× `215`), 3.98 GiB, `n_thermal` 0 of 190 records, 0.02 % of wall-clock unaccounted.
+- **H20 at 8 k (ADR-086 §3):** `216` − `215` = −0.0301 (−0.90 %, 10.2σ) against the +0.0726 line: **loss clause supported at one seed**, and past −4σ, so the arm beats L5d at 8 k. The lead is about twice the 2 k one (−0.0150 at `screen`, −0.0130 at `small`) and is flat at −0.032 from step 1000. The prefill clause stays silent.
+- **Beside it:** `216` − `158` = −0.0111 (3.7σ): under the 4σ line at one seed, not read.
+- **H21 at 8 k: silent** until `217`, weakened if `217` − `216` > +0.0393 (`217` > 3.3641). ADR-086 §4 acts once both are in; nothing is queued and no default changes.
+- `queue_screen_28` started `217-l5h-jb1-fsss-8k-screen` at 21:32 (4.21 GiB); ETA ≈ 01:45 Dec 11, then the evals in `post_queue28/`.
+
 ### 2026-12-08 (20:00) — `215` L5d-segmean at 8 k done: 3.3549, the comparator for `216`/`217`; −0.0062 vs `159` (2.1σ, no question), +0.0190 vs `158` (H15a's 8 k end stays supported); `216` running
 - **`215-l5d-segmean-8k-screen`** (ADR-086 §1): 3.3549 nats (unrounded 3.354865), seed 0, 26.00 h, 10.73 k tok/s, 3.97 GiB, `n_thermal` 0 of 190 records, 0.01 % of wall-clock unaccounted.
 - **Beside the verdicts (ADR-086 §3):** `215` − `159` = −0.0062 (2.1σ): I33's size at 8 k is under the 4σ line, so no question is recorded and no L5d verdict is rewritten. `215` − `158` = +0.0190 (+0.57 %, 6.4σ, T = 0.0667): H15a's 8 k end stays supported at one seed, with a smaller cost than `159` showed (+0.76 %).
