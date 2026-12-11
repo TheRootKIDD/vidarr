@@ -2251,6 +2251,7 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **State:** nothing queued. No code may land on main before `queue_screen_29` ends (≈ Dec 12–13).
 
 - **I51** *(2026-12-07, `213`/`214`; **2026-12-07: the user took option (c): parked for the post-ladder brainstorm; no ADR, nothing queued, L5f stays a side result until then**)* **L5f beats L5 at `small` (pair 3.0341, −0.0407, 13.7σ) without meeting H25 (21.3 % of the L5–L1 gap; *weakened*, 0.0011 past the line). ADR-084 §4 makes it a candidate component for a combined arm with L5c or L5e. Should one be run?**
+- **I52** *(2026-12-11, `216`/`217`)* **H20 and H21 are both met at 8 k at one seed (`216` − `215` = −0.0301; `217` − `216` = +0.0030), so by ADR-086 §4 the `[F,S,S,S] × 2` schedule on L5h ($K_{sel}$ = 128) is the candidate for S6 and for an 8 k confirmation at the `small` budget. Should the confirmation be run, and in what form?** At 8 k a `small` run (2.5 B tokens) takes ≈ 65–70 h at the measured 10.0–10.7 k tok/s, far over `06`'s one-node-day line, so any form needs its own ADR and an explicit allowance. Options: (a) two seeds of the `217` arm and two of `216` as its comparator (≈ 270 h, about eleven days of the rig); (b) one more `screen` seed of `216` and `217` (≈ 54 h), which turns both readings into two-seed verdicts at the budget already run; (c) no further training run: the schedule goes to S6 as an input (as at 2 k) and the confirmation is decided in the post-ladder brainstorm. Recommended: (c), with (b) as the cheap way to firm up the result if the brainstorm wants it; the evals in `post_queue28/` (position split, `probe_ksel`) should be read first. Nothing is queued.
   - **What exists:** three arms beat the L5 pair at `small`, each alone: L5c −1.70 %, L5f −1.32 %, L5e −0.96 %. No two have been combined, so whether the gains add is unmeasured. L5f's lead is flat from step 2000 and its mix drifts towards a plain chain with tokens; it costs 11.6 % of throughput and 1.80 GiB.
   - **Options (each by ADR; a combined preset is new code, so `screen` first, and nothing lands on main before `queue_screen_29` ends):**
     - (a) L5f + L5c at `screen` against `110`, `198` and L5c's `screen` run: the two largest gains;
@@ -3140,6 +3141,13 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-11 (02:00) — `217` L5h with `[F,S,S,S] × 2` at 8 k done: 3.3278, +0.0030 vs `216` (1.0σ) → H21's loss clause met at 8 k at one seed; both of ADR-086 §4's conditions hold; I52 opened; evals running
+- **`217-l5h-jb1-fsss-8k-screen`** (ADR-086 §1): 3.3278 nats (unrounded 3.327804), seed 0, 28.03 h, 9.97 k tok/s (0.930× `216`), 4.21 GiB, `n_thermal` 0 of 190 records, 0.01 % of wall-clock unaccounted.
+- **H21 at 8 k on L5h (ADR-086 §3):** `217` − `216` = +0.0030 (+0.09 %, 1.0σ) against the +0.0393 line: **loss clause met at one seed**, with $K_{sel}$ = 128 not scaled to the context. The reads clause stays silent (masking implementation).
+- **Beside it:** `217` − `215` = −0.0271 (9.1σ); `217` − `158` = −0.0081 (2.7σ, not read).
+- **ADR-086 §4, both met:** the schedule on L5h is the candidate for S6 and for an 8 k `small`-budget confirmation, each by its own ADR. Opened as **I52** (recommended: no run now, decide in the brainstorm after reading the evals). Nothing is queued; no default changes.
+- `queue_screen_28` started the evals at 01:34 (`eval_context` 8192 on `215`–`217`, `probe_ksel` on `217`, then the copy probe); `queue_small_15` (`218`/`219`) starts when they end.
 
 ### 2026-12-09 (22:00) — `216` L5h ($j_b$ = 1) at 8 k done: 3.3248, −0.0301 vs `215` (10.2σ) → H20's loss clause supported at 8 k at one seed, beats L5d-8k; `217` running
 - **`216-l5h-jb1-8k-screen`** (ADR-086 §1): 3.3248 nats (unrounded 3.324808), seed 0, 26.02 h, 10.72 k tok/s (0.999× `215`), 3.98 GiB, `n_thermal` 0 of 190 records, 0.02 % of wall-clock unaccounted.
