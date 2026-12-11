@@ -3142,6 +3142,14 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-12-11 (20:00) — `218` (L8e, `small`, seed 0) = 2.9889: −0.0889 vs `132`, per-seed and provisional; `219` running
+
+- `218-l8e-small-s0` ended with exit 0 at 19:28 (16.48 h, 42.6 k tok/s, 4.62 GiB, `n_thermal` 0 of 476). Written up.
+- **Per-seed, provisional (ADR-087 §5):** 2.9889, `218` − `132` = −0.0889 (30.0σ); 45 % of seed 0's L5–L1 gap. The pair is *supported* if `219` ≤ 3.1251. No verdict on H24 until `219`.
+- The lead shrinks slowly: −0.100 at step 1000, −0.092 at 3000, −0.089 at the end.
+- **Host table over a full run:** step 1.155× `132`'s (rig `055`: 1.153×); update 1.32 s (10.8 % of the step), scatter 0.24 s (1.9 %); `197` had 23.8 % and 5.4 %. Host RAM peak 39.9 GiB used, 23.2 GiB shared, flat; none of `197`'s excursions to 55–60 GiB.
+- `219-l8e-small-s1` started 19:28, ETA ≈ 12:00 on Dec 12; then the wiki-lead evals and the pair compare, then `queue_screen_29` (rig `057`).
+
 ### 2026-12-11 (04:00) — evals of `215`–`217` in; `queue_screen_28` done; `218` running
 
 - `queue_screen_28` logged QUEUE DONE at 02:55; every eval ended exit 0. Written into `217`'s results.md (§Evals), with pointers in `215` and `216`.
