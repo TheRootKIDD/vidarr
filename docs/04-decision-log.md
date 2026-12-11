@@ -3142,6 +3142,15 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-12-11 (04:00) — evals of `215`–`217` in; `queue_screen_28` done; `218` running
+
+- `queue_screen_28` logged QUEUE DONE at 02:55; every eval ended exit 0. Written into `217`'s results.md (§Evals), with pointers in `215` and `216`.
+- **Loss by position at 8 k** (1401 windows): `216` − `215` = −0.014 in positions 0–512 and −0.027 to −0.032 beyond; `217` − `216` = −0.006 / −0.001 / +0.003 / +0.005 / +0.004 over the five buckets, not growing from 2–4 k to 4–8 k; `216` − `158` is negative in every bucket (−0.035 first, −0.009 to −0.012 after; not read).
+- **Eval-time $K_{sel}$ on `217`:** 64 / 128 / 256 / 512 → 3.3118 / 3.3109 / 3.3113 / 3.3126; flat within 0.002, so 128 is not starved at 8 k.
+- **Copy probe:** control − copy = −0.58 / −0.55 / −0.56 for `215` / `216` / `217`; no arm copies, as at 2 k.
+- H20's and H21's 8 k readings are unchanged; I52 stays open with the user, and the evals give no reason to change its recommendation.
+- `queue_small_15` passed its gate at commit `9b85aa8` and started `218-l8e-small-s0` at 02:59: step 220 of 4768 at 03:46, 42.5 k tok/s, 4.62 GiB, `n_thermal` 0; ETA ≈ 19:30. Host RAM is sampled each minute (peak so far 39.9 GiB used, 23.7 GiB of it shared).
+
 ### 2026-12-11 (02:00) — `217` L5h with `[F,S,S,S] × 2` at 8 k done: 3.3278, +0.0030 vs `216` (1.0σ) → H21's loss clause met at 8 k at one seed; both of ADR-086 §4's conditions hold; I52 opened; evals running
 - **`217-l5h-jb1-fsss-8k-screen`** (ADR-086 §1): 3.3278 nats (unrounded 3.327804), seed 0, 28.03 h, 9.97 k tok/s (0.930× `216`), 4.21 GiB, `n_thermal` 0 of 190 records, 0.01 % of wall-clock unaccounted.
 - **H21 at 8 k on L5h (ADR-086 §3):** `217` − `216` = +0.0030 (+0.09 %, 1.0σ) against the +0.0393 line: **loss clause met at one seed**, with $K_{sel}$ = 128 not scaled to the context. The reads clause stays silent (masking implementation).

@@ -85,8 +85,9 @@ cache) shrinks through the run and settles near −0.011 from step 1700.
 One seed at `screen`. The verdict is on the loss clause only; the prefill saving
 (≈ $r/j_b$ = 8× fewer iterations per prompt token) is not measured by a training run. The
 reading against L5-8k is 3.7σ and is not a result. The position split (`eval_context` 8192
-by bucket) and the copy probe run after `217`, in `post_queue28/`, and are not in this
-write-up; they will show where in the 8 k window the lead over `215` sits.
+by bucket) and the copy probe ran after `217` (2026-12-11) and are written up in
+`217-l5h-jb1-fsss-8k-screen/results.md` §Evals: the lead over `215` is in every bucket,
+−0.014 in the first 512 tokens and −0.027 to −0.032 after; no arm passes the copy probe.
 
 ## Interpretation
 

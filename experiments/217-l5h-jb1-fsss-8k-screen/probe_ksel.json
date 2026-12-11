@@ -1,0 +1,25 @@
+{
+  "id": "217-l5h-jb1-fsss-8k-screen",
+  "step": 1907,
+  "trained_k_sel": 128,
+  "windows": 512,
+  "k_sel": {
+    "64": {
+      "loss": 3.311759234193098,
+      "global_keys_per_token_at_last_position": 15744
+    },
+    "128": {
+      "loss": 3.310875668751786,
+      "global_keys_per_token_at_last_position": 16128
+    },
+    "256": {
+      "loss": 3.3112517396574783,
+      "global_keys_per_token_at_last_position": 16896
+    },
+    "512": {
+      "loss": 3.3126363641813765,
+      "global_keys_per_token_at_last_position": 18432
+    }
+  },
+  "wall_s": 2310.4
+}

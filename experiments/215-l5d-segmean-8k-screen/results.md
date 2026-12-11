@@ -65,8 +65,9 @@ where it has been within ±0.001 since step 1300. Against L5-8k the cost settles
 
 One seed at `screen`. The I33 reading (−0.0062) is 2.1σ: its sign is as expected but its size
 is not established, and it compares runs seven weeks and one driver apart. The position
-split (`eval_context` by bucket) and the copy probe run after `217`, in `post_queue28/`, and
-are not in this write-up.
+split (`eval_context` by bucket) and the copy probe ran after `217` (2026-12-11) and are
+written up in `217-l5h-jb1-fsss-8k-screen/results.md` §Evals (`eval_ctx8192.json` and
+`probe_copy.json` here hold the numbers).
 
 ## Interpretation
 

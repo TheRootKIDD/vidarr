@@ -1,0 +1,20 @@
+{
+  "id": "217-l5h-jb1-fsss-8k-screen",
+  "step": 1907,
+  "context": 8192,
+  "windows": 512,
+  "src": [
+    256,
+    320
+  ],
+  "dst": [
+    1792,
+    1856
+  ],
+  "scored_tokens": 32256,
+  "copy_loss": 3.864555973070221,
+  "control_loss": 3.300157993281599,
+  "gap": -0.5643979797886218,
+  "wall_s": 970.7,
+  "device": "cuda"
+}

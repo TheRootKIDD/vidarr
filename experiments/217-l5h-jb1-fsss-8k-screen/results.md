@@ -79,15 +79,67 @@ The schedule's cost against `216` is +0.001 to +0.002 through the first half and
 | throughput | 9.97 k tok/s median, flat (first and last 300 steps agree to 0.1 %); 7.0 % below `216` at the same commit, the cost of scoring every key and masking |
 | thermal | **0 of 190 records with `n_thermal` > 0**, max 71 °C, min clock 1905 MHz |
 
+## Evals (ADR-086 §3; `post_queue28/`, GPU, run by the queue 01:34–02:55 on Dec 11 with the rig otherwise idle)
+
+**Loss by position** (`eval_ctx8192.json` in each run; full held-out, 1401 windows of 8192).
+`158` and `159` are their own `eval_ctx8192.json`, from their write-ups.
+
+| | all | 0–512 | 512–1 k | 1–2 k | 2–4 k | 4–8 k |
+|---|---|---|---|---|---|---|
+| `158` L5-8k | 3.3358 | 3.4827 | 3.3370 | 3.3272 | 3.3264 | 3.3240 |
+| `159` L5d-8k | 3.3610 | 3.4657 | 3.3573 | 3.3538 | 3.3549 | 3.3531 |
+| `215` L5d-segmean | 3.3548 | 3.4614 | 3.3515 | 3.3473 | 3.3492 | 3.3465 |
+| `216` L5h | 3.3247 | 3.4472 | 3.3246 | 3.3156 | 3.3170 | 3.3155 |
+| `217` L5h + schedule | 3.3277 | 3.4414 | 3.3240 | 3.3187 | 3.3216 | 3.3192 |
+| `216` − `215` (H20) | −0.0301 | −0.0142 | −0.0269 | −0.0317 | −0.0322 | −0.0310 |
+| `217` − `216` (H21) | +0.0030 | −0.0058 | −0.0007 | +0.0031 | +0.0046 | +0.0037 |
+| `216` − `158` (not read) | −0.0111 | −0.0355 | −0.0123 | −0.0116 | −0.0094 | −0.0085 |
+| `215` − `158` | +0.0190 | −0.0213 | +0.0146 | +0.0200 | +0.0228 | +0.0224 |
+
+- **H20:** the bridged cache's lead over `215` is in every bucket and is largest past
+  position 1 k (−0.031 to −0.032), where most of the context is global; it is half that in
+  the first 512 tokens, which the local window covers.
+- **H21:** the schedule's cost is +0.003 to +0.005 past position 1 k and nothing before it
+  (−0.006 in the first 512 tokens). It does not grow from the 2–4 k bucket to the 4–8 k
+  bucket, so 128 selected keys are not starved as the cache grows to 8 k entries.
+- **Against L5-8k:** `216` is below `158` in every bucket, by −0.035 in the first 512 tokens
+  and −0.009 to −0.012 after; the lead shrinks with position. One seed each; ADR-086 does not
+  read this.
+
+**Eval-time $K_{sel}$** (`probe_ksel.json`, 512 windows; trained at 128).
+
+| $K_{sel}$ at eval | `217` | global keys per token at the last position |
+|---|---|---|
+| 64 | 3.3118 (+0.0009) | 15,744 |
+| 128 | 3.3109 | 16,128 |
+| 256 | 3.3113 (+0.0004) | 16,896 |
+| 512 | 3.3126 (+0.0018) | 18,432 |
+
+Flat within 0.002, as at 2 k (`209`/`210`: ≤ +0.001): 64 keys cost 0.001 without retraining,
+and more keys than trained do not help (512: +0.002). The selection is not starved at 128 of
+up to 8 k. The trained value stays 128.
+
+**Copy probe** (`probe_copy.json`; 512 windows, positions 256–319 repeated at 1792–1855, loss
+on copied tokens 2–64).
+
+| | copy | control | control − copy |
+|---|---|---|---|
+| `215` | 3.9124 | 3.3339 | −0.579 |
+| `216` | 3.8462 | 3.2985 | −0.548 |
+| `217` | 3.8646 | 3.3002 | −0.564 |
+
+No arm copies: the repeated span is 0.55–0.58 nats harder than the original text in all
+three, as at 2 k (`205`–`210`: −0.72 to −0.75). Neither the bridge nor the schedule changes
+that; the cache is not used for exact recall. No threshold applies (ADR-066 §2).
+
 ## Limits
 
 One seed at `screen`; "met at one seed" is ADR-066 §1's reading, not a two-seed verdict. The
 schedule is tested only on the bridged cache at 8 k, so its effect on L5d at 8 k is not
 separated (ADR-086 left that arm out unless this run weakened). The reads saving (0.26× of
 the full schedule's at the last segment) is arithmetic, and in this implementation the
-schedule costs 7 % of throughput and 0.23 GiB. The evals ADR-086 §3 asks for (`eval_context`
-8192 by bucket on `215`–`217`, `probe_ksel` {64, 128, 256, 512} on this run, the copy probe)
-started at 01:34 on Dec 11 and are not in this write-up; they are added when finished.
+schedule costs 7 % of throughput and 0.23 GiB. The evals (added 2026-12-11) are one seed
+each, the $K_{sel}$ sweep and copy probe on the first 512 windows.
 
 ## Interpretation
 
