@@ -1,0 +1,71 @@
+{
+ "arm": "218-l8e-small-s0+219-l8e-small-s1",
+ "base": "132-l5-small-s0+133-l5-small-s1",
+ "splits": {
+  "in_first": {
+   "arm": 2.6487734640400014,
+   "base": 2.8094583185546522,
+   "delta": -0.16068485451465073,
+   "bootstrap_se": 0.0034930674061576694,
+   "floor": 0.013972269624630678,
+   "beats_floor": true,
+   "tokens": 141904.0
+  },
+  "in_rest": {
+   "arm": 3.032495602405158,
+   "base": 3.1317355915600134,
+   "delta": -0.09923998915485548,
+   "bootstrap_se": 0.003208878309813867,
+   "floor": 0.012835513239255468,
+   "beats_floor": true,
+   "tokens": 155822.0
+  },
+  "out_lead": {
+   "arm": 2.8363346887741887,
+   "base": 2.9654464409528805,
+   "delta": -0.12911175217869184,
+   "bootstrap_se": 0.0023390873075613172,
+   "floor": 0.012,
+   "beats_floor": true,
+   "tokens": 296596.0
+  },
+  "in_first_cov": {
+   "arm": 2.7460274010514465,
+   "base": 2.89395166320403,
+   "delta": -0.14792426215258334,
+   "bootstrap_se": 0.004073503817583593,
+   "floor": 0.01629401527033437,
+   "beats_floor": true,
+   "tokens": 111032.0
+  },
+  "in_first_hit": {
+   "arm": 2.7344014295632624,
+   "base": 2.8825054428969983,
+   "delta": -0.148104013333736,
+   "bootstrap_se": 0.004079379451294258,
+   "floor": 0.016317517805177033,
+   "beats_floor": true,
+   "tokens": 109194.0
+  }
+ },
+ "heldout": {
+  "arm": 2.990121364593506,
+  "base": 3.0747554302215576,
+  "relative": -0.027525462609542667,
+  "delta": -0.08463406562805176,
+  "within": true,
+  "within_2sigma": true,
+  "beyond_4sigma": false,
+  "arm_seeds": [
+   2.988872528076172,
+   2.99137020111084
+  ],
+  "base_seeds": [
+   3.077788829803467,
+   3.0717220306396484
+  ]
+ },
+ "verdict_h17": "supports",
+ "verdict_h17_literal_0p5pct": "supports",
+ "verdict_h17_covered": "supports"
+}

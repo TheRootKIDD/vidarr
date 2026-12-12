@@ -93,7 +93,7 @@ fits the removal of the per-step 2 GB save and load.
 One seed of a pair; ADR-087 §5 takes no verdict from it. The comparison is at matched tokens
 and active FLOPs, not parameters: the table adds 1.61 B, and no parameter-matched control
 exists (ADR-065). The lead is still shrinking at 2.5 B tokens, so its size at `medium` is not
-known. The wiki-lead eval and the pair compare run after `219`. Gather time has no timer of
+known. The pair verdict, the wiki-lead eval and the pair compare are in `219-l8e-small-s1/results.md` (added 2026-12-12: pair 2.9901, −0.0846, H24's first clause supported). Gather time has no timer of
 its own.
 
 ## Interpretation

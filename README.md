@@ -15,7 +15,7 @@ The note is a hardware/model co-design. Most of its individual ideas have preced
 
 ## Where it stands (2026-12-03)
 
-101 finished training runs (`experiments/100`–`218`; `219` running) and 55 rig measurements (`experiments/000`–`056`). `docs/09` has the digest; the short version:
+102 finished training runs (`experiments/100`–`219`) and 55 rig measurements (`experiments/000`–`056`). `docs/09` has the digest; the short version:
 
 | Note's point | Result so far |
 |---|---|
