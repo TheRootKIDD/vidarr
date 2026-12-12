@@ -8,6 +8,11 @@ GPU, host-bounced NCCL, 0.5 M-token batches by gradient accumulation,
 checkpoints ≤ 30 min apart, every run leaves `config.yaml`, `log.jsonl` and a
 `results.md` with the numbers in `experiments/<id>/` (append-only: an existing
 id is refused unless `--resume`).
+
+`--init-from <ckpt>` (ADR-088) starts a new run from a finished run's checkpoint: model and
+optimiser state are loaded, `--tokens` counts the further tokens, the learning rate is held at
+the floor (`lr × min_lr_frac`), the data stream continues past the checkpoint's step, and the
+full held-out set is scored before the first step (logged as step 0).
 """
 
 from __future__ import annotations
@@ -59,6 +64,7 @@ class TrainArgs:
     gpus: int = 0  # 0 = all
     resume: bool = False
     smoke_steps: int = 0  # > 0: run this many steps into out_dir and stop (no experiment record)
+    init_from: str | None = None  # ADR-088: start from this checkpoint, constant floor lr
 
 
 def _size(tokens: float) -> str:
@@ -68,6 +74,8 @@ def _size(tokens: float) -> str:
 
 # ---- schedule and optimiser ---------------------------------------------------------
 def lr_at(step: int, total: int, a: TrainArgs) -> float:
+    if a.init_from:  # ADR-088: further steps at the schedule's floor
+        return a.lr * a.min_lr_frac
     warm = max(1, int(a.warmup_frac * total))
     if step < warm:
         return a.lr * (step + 1) / warm
@@ -90,6 +98,16 @@ def make_optimizer(model: nn.Module, a: TrainArgs) -> torch.optim.Optimizer:
         {"params": no_decay, "weight_decay": 0.0},
     ]
     return torch.optim.AdamW(groups, lr=a.lr, betas=a.betas, fused=True)
+
+
+def load_init(
+    model: nn.Module, opt: torch.optim.Optimizer, path: Path, dev: torch.device | str
+) -> tuple[int, int]:
+    """ADR-088: load a finished run's model and optimiser state; returns its (step, tokens)."""
+    state = torch.load(path, map_location=dev, weights_only=False)
+    model.load_state_dict(state["model"])
+    opt.load_state_dict(state["opt"])
+    return int(state["step"]), int(state["tokens"])
 
 
 # ---- thermals (docs/06 §7: a throttled card invalidates throughput numbers) ---------------
@@ -240,7 +258,12 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
             raw.load_state_dict(state["model"])
         if is_main:
             print(f"resumed at step {step}, {tokens_seen:,} tokens", flush=True)
-    rng = np.random.default_rng(a.seed * 1000 + rank + step * 7919)
+    base_step = 0
+    if a.init_from:  # ADR-088: a new run on top of a finished one; its own step count
+        base_step, base_tokens = load_init(raw, opt, Path(a.init_from), dev)
+        if is_main:
+            print(f"init from {a.init_from}: step {base_step}, {base_tokens:,} tokens", flush=True)
+    rng = np.random.default_rng(a.seed * 1000 + rank + (base_step + step) * 7919)
     r_rng = np.random.default_rng(a.seed + 17)
     for _ in range(step):
         r_rng.integers(cfg.middle.r_min, cfg.middle.r_max + 1)  # replay the r schedule
@@ -249,6 +272,21 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
     t_start, t_ckpt = time.time(), time.time()
     masked = sparsity_step is not None and step > sparsity_step
     model.train()
+    if a.init_from:  # ADR-088 §2: the checkpoint as loaded, scored as the arm will be scored
+        if cfg.numerics.qat_format != "none":
+            from model.quant import set_qat
+
+            set_qat(raw, math.ceil(cfg.numerics.qat_start_frac * total_steps) <= 0)
+        r0 = None if cfg.halting.mode == "act" else cfg.middle.r_max
+        ev = evaluate(raw, corpus, cfg, rank, world, None, dev, r0)
+        if is_main:
+            print(
+                f"  eval step 0: val_loss {ev['val_loss']:.4f} ({int(ev['val_windows'])} windows)",
+                flush=True,
+            )
+            rec0 = {"step": 0, "tokens": 0, "base_step": base_step, **ev, "wall": time.time()}
+            log.write(json.dumps(rec0) + "\n")
+            log.flush()
     while step < total_steps:
         if sparsity_step is not None and step == sparsity_step and not masked:
             n = apply_fixed_24_masks(raw)
@@ -560,6 +598,8 @@ def main() -> None:
         cfg = ModelCfg.from_dict(doc)
         cfg.validate()
 
+    if a.init_from and (a.resume or cfg.numerics.sparsity_2_4):
+        sys.exit("--init-from does not combine with --resume or the 2:4 mask schedule (ADR-088)")
     out = Path(a.out_dir) if a.out_dir else RESULTS_DIR / a.id
     if a.smoke_steps == 0 and (out / "config.yaml").exists() and not a.resume:
         sys.exit(
