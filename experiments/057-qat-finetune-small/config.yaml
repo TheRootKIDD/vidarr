@@ -1,0 +1,25 @@
+# Rig 057 (ADR-088): H3's FP4 clause at `small` by a QAT fine-tune of the finished `small` checkpoints.
+# From ckpt/latest.pt (model and optimiser state) of 132/133 (L5) and 116/117 (L0): 192 further steps
+# (100,663,296 tokens = 4 % of a `small` run) at the constant floor learning rate 6e-5, continuing the
+# base run's data stream and seed, in two arms per checkpoint:
+#   <n>-control: bf16, the base preset unchanged
+#   <n>-quant:   the base preset with ADR-073 §1's fake-quant (FP4 E2M1, groups of 64, STE) on from the first step
+# Full held-out evals (5606 windows; the quantised arm scored quantised) at 0/48/96/144/192 further steps.
+# 4 x RTX 3060, DDP, micro-batch 4, batch 524,288 tokens; started by /mnt/nvme/queue_screen_29.sh on
+# 2026-12-12 12:00-16:50 with the GPUs otherwise idle, code at the queue's merge and gate commit de07a01
+# (branch qat-ft: trainer --init-from and one test).
+# Gate inside the rig (ADR-088 §3): the control's step-0 score reproduces the base run's final eval to 1e-4 nats.
+# Reading (ADR-088 §4): delta_96 = quantised - control at 96 further steps, pair means per base, sigma = 0.0030:
+#   <= +0.0059 supported; > +0.0178 weakened; between: no verdict, a from-scratch late-QAT pair goes to the user.
+command: python -m scripts.train.train --rung <rung> --id 057-qat-finetune-small/<arm> --tokens 100663296 --micro-batch 4 --seed <seed> --init-from experiments/<base>/ckpt/latest.pt --eval-every 48 --eval-tokens 100000000000
+arms:
+  132-control: {rung: L5, base: 132-l5-small-s0, seed: 0}
+  132-quant: {rung: L5-qat0, base: 132-l5-small-s0, seed: 0}
+  133-control: {rung: L5, base: 133-l5-small-s1, seed: 1}
+  133-quant: {rung: L5-qat0, base: 133-l5-small-s1, seed: 1}
+  116-control: {rung: L0, base: 116-l0-small-s0, seed: 0}
+  116-quant: {rung: L0-qat0, base: 116-l0-small-s0, seed: 0}
+  117-control: {rung: L0, base: 117-l0-small-s1, seed: 1}
+  117-quant: {rung: L0-qat0, base: 117-l0-small-s1, seed: 1}
+outputs: each arm's directory holds config.yaml (resolved), log.jsonl, summary.json and the trainer's results.md stub (train.log and ckpt are not committed); report.json is the queue's table of evals and deltas
+log: /mnt/nvme/queue_screen_29.log (lines "rig 057: ... reproduction PASS", "rig 057 report: ...")

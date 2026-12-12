@@ -28,7 +28,7 @@ The project takes the 19 points of Bjarke Hammersholt Roune's note "The big-DC M
 | H | Claim (short) | Status | Evidence |
 |---|---|---|---|
 | H2 | parallel attention + FF costs ≤ 1 % | **supported** (quality clause, two seeds) | L2 pair 2.8851 vs L1 pair 2.8839; the 1.7 % gain seen at `screen` is gone at 2.5 B. Latency clause waits on the simulator |
-| H3 | FP4 weights cost ≤ 2σ | **weakened at `screen`** on every arm | post-training +0.034 / +0.040, late QAT +0.014 / +0.017, QAT from step 0 +0.015 / +0.026 (L0 / L5). A `small` test is queued (ADR-088). The 2:4 half is not run |
+| H3 | FP4 weights cost ≤ 2σ | **weakened at `screen`** on every arm; **weakened at `small` on L5**, no verdict on L0 | post-training +0.034 / +0.040, late QAT +0.014 / +0.017, QAT from step 0 +0.015 / +0.026 (L0 / L5). At `small` (rig `057`, 96 QAT fine-tune steps from the finished checkpoints against a bf16 control, two seeds): +0.019 on L5 (over the +0.0178 line) and +0.018 on L0 (0.0002 under it, so no verdict; I54); the gap is flat from 96 to 192 steps. The 2:4 half is not run |
 | H4 | unit-sized experts ($g$ = 1) within 1 % of fine sub-experts | closed at `screen`: silent, leaning supports | splitting each expert in four is 4.8σ *worse* (`172`) |
 | H6 | one shared block matches a stack at matched params and FLOPs | **weakened** (two seeds) | L5-pm pair 2.9321, +1.67 % vs the L1 pair; the `screen` lead was a 1 B-token effect (crossing at ≈ 0.58 B) |
 | H7 | learned depth saves ≥ 30 % FLOPs at ≤ 1 % loss | closed **silent** at `screen` | no learned-depth arm (four runs) beats a fixed depth of the same mean; fixed $r$ = 4 already costs only +0.72 % |
