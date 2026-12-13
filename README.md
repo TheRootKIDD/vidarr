@@ -1,6 +1,6 @@
 # bigmoe — spec for a big-DC MoE LLM architecture (research project)
 
-**Status:** experiments under way — updated 2026-12-03. Spec v0.3 (author's answers to Q1–Q10 and v2 of the note incorporated; see `docs/04 §Author's answers` and `§v2 diff`); the ablation ladder has been run at `screen` and `small` for most model-side points, and the simulator is calibrated on the local rig only. Results: `docs/09`. Working title `bigmoe`; rename freely.
+**Status:** every queued experiment is finished and written up; nothing is running — updated 2026-12-13. **To pick the work up, read `docs/10-handoff.md`.** Spec v0.3 (author's answers to Q1–Q10 and v2 of the note incorporated; see `docs/04 §Author's answers` and `§v2 diff`); the ablation ladder has been run at `screen` and `small` for most model-side points, and the simulator is calibrated on the local rig only. Results: `docs/09`. Working title `bigmoe`; rename freely.
 **Source:** "The big-DC MoE LLM design" by **Bjarke Hammersholt Roune** (19-point design note), v1 and v2 in `docs/source/` (with extracted text `v1.txt`, `v2.txt`); v2 is current. Roune's linked in-depth document, "Designing AI Chip Hardware and Software" (2026, 154 pp., a public Google Doc), is beside it as `Designing_AI_chip_software_and_hardware.{pdf,txt}`; its summary against P1–P19 is in `docs/05`.
 **Tooling:** Claude Code. `CLAUDE.md` holds the session rules.
 **Repositories:** public mirror at [github.com/TheRootKIDD/vidarr](https://github.com/TheRootKIDD/vidarr); development on [gitlab.com/rootkidd/vidarr](https://gitlab.com/rootkidd/vidarr). Both receive every commit.
@@ -13,7 +13,7 @@ Turn the 19-point note into (1) a precise architecture + systems specification, 
 
 The note is a hardware/model co-design. Most of its individual ideas have precedents; the novelty is the combination and the organizing rule behind it (expert size = one hardware unit). The project's job is to find out which combinations pay off, in what order, and where the note's claims break.
 
-## Where it stands (2026-12-03)
+## Where it stands (2026-12-13)
 
 102 finished training runs (`experiments/100`–`219`) and 56 rig measurements (`experiments/000`–`057`). `docs/09` has the digest; the short version:
 
@@ -26,7 +26,7 @@ The note is a hardware/model co-design. Most of its individual ideas have preced
 | P8 two-layer experts | weakened: +0.58 % (H8) |
 | P13 multi-token prediction from the start | weakened in three variants (H13 closed) |
 | P17 knowledge retrieval | supported at `small`, silent at `medium` (H17) |
-| P3 FP4 | weakened at `screen`; a `small` test is queued (H3) |
+| P3 FP4 | weakened at `screen`, and at `small` on the recurrent model after a QAT fine-tune (+0.019); the dense baseline lands 0.0002 inside the no-verdict band (H3) |
 | Systems points (P1, P5, P9–P11, P14, P16) | simulator built and calibrated against this rig; the published calibration point is inconclusive, so nothing is quoted yet |
 
 Hypotheses H20–H26 were added on 2026-11-18 from the Embla 1 follow-ups (`docs/03 §2.1`).
@@ -45,6 +45,7 @@ Hypotheses H20–H26 were added on 2026-11-18 from the Embla 1 follow-ups (`docs
 | `docs/07-author-hardware-doc.md` | The author's 154-page hardware/software document read against P1–P19: unit model, fabric ratios, numbers for `note64.yaml`, disagreements with `docs/02` | Before any `note64` scenario or S-experiment |
 | `docs/08-hrm-brief.md` | Response to the HRM / HRM-Text / FlexMoE brief: source verification, spec diff for all 19 points, and the six experiments worth running | Before acting on HRM-derived ideas |
 | `docs/09-findings-summary.md` | Findings so far, written for a co-author: recipe, verdict per hypothesis, `small` results table, what they say about the note, what is running | Catching up on results |
+| `docs/10-handoff.md` | State on 2026-12-13, open decisions, what exists only on the rig, setup on another machine, how runs, queues and write-ups are done | Picking the work up |
 | `docs/06-compute-envelope.md` | The local rig (4 × RTX 3060 12 GB, TR PRO 3945WX, 256 GB): what it can measure vs only simulate, anchor sizes `screen`/`small`/`medium`, time budgets, microbenchmarks, operational rules | Before sizing or launching any run |
 
 ## Point → spec map
@@ -85,6 +86,7 @@ bigmoe/
   costmodel/            # FLOPs / bytes / latency / $ formulas as pure functions + tests
   experiments/<id>/     # config.yaml, run notes, results.md — append-only, never overwritten (0NN rig, 1NN+ training)
   tests/                # pytest: model semantics, cost-model worked examples, simulator, decode
+  ops/queues/           # the queue scripts as they ran on the rig (records; absolute paths of this rig)
   scripts/              # bench/ (rig microbenchmarks -> experiments/0NN), data/ (corpus tokenisation, ADR-014), train/ (DDP trainer -> experiments/1NN+), analysis/ (probes and evals on finished runs)
 ```
 

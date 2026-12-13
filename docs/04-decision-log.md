@@ -3144,6 +3144,12 @@ the ladder's own next step and needs no new code. The choice between "more `scre
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
 
+### 2026-12-13 — handoff written (`docs/10-handoff.md`); queue scripts copied into `ops/queues/`; nothing running
+- The user asked for everything to be written down so the work can be picked up later, also by another researcher or agent on another machine. `docs/10-handoff.md` holds the state, the open decisions (I52, I53, I54), what exists only on the rig (checkpoints, corpus, memory tables), setup on another machine, how runs, queues and write-ups are done, and the pitfalls.
+- The 47 queue and pause scripts from `/mnt/nvme/` are copied to `ops/queues/` as records. README, CLAUDE.md and `docs/09 §8` point at the handoff.
+- `sim/scenarios/local_3060.yaml`: the description line said 128 GB DDR4; corrected to 256 GB (the rig since `020`–`022`). A label only; no scenario number changed.
+- No queue is armed. Next on the rig, with the user: the system update and reboot (2026-12-05), then the decisions and the brainstorm. Next free: ladder id 220, rig 058, ADR-090, I55.
+
 ### 2026-12-12 (17:15) — rig `057` done: FP4 QAT fine-tune at `small`, Δ96 = +0.0191 on L5 (H3's FP4 clause weakened) and +0.0176 on L0 (middle band, I54 opened); `queue_screen_29` QUEUE DONE, no queue is left
 - `queue_screen_29` logged QUEUE DONE at 16:50 (rig `057`, 12:00–16:50, 4.83 h, eight arms, all exit 0, `n_thermal` 0 throughout). All four reproduction checks passed (control at step 0 vs the base's final eval: +0.000010, −0.000006, 0, 0).
 - **ADR-088 §4, pair means at 96 further steps:** L5 (`132`/`133`) +0.0191 (6.5σ; per seed +0.0189 / +0.0193) → over +0.0178, **H3's FP4 clause weakened at `small` on L5**, closed there. L0 (`116`/`117`) +0.0176 (5.9σ; +0.0174 / +0.0178) → 0.0002 under the line, **middle band, no verdict**; the from-scratch pair on L0 goes to the user: **I54** opened (recommended: no pair). Nothing queued.

@@ -6,7 +6,7 @@
 # says so. Units are SI bytes and seconds unless the key says otherwise.
 
 name: local_3060
-description: 4 x RTX 3060 12 GB (3 x GA104, 1 x GA106; sm_86, 28 SMs each), TR PRO 3945WX, 128 GB DDR4, no NVLink, no P2P
+description: 4 x RTX 3060 12 GB (3 x GA104, 1 x GA106; sm_86, 28 SMs each), TR PRO 3945WX, 256 GB DDR4 (128 GB until 2026-09; experiments 020-022), no NVLink, no P2P
 date: 2026-09-02
 
 unit:

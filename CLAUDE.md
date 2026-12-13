@@ -6,6 +6,7 @@ Research project: an LLM architecture derived from Bjarke Hammersholt Roune's 19
 1. Read `README.md` (map of the project), then the doc relevant to the task.
 2. Check `docs/04-decision-log.md` — accepted ADRs are binding until a new ADR supersedes them.
 3. Check `docs/03-research-plan.md` §5 for the current phase.
+4. Picking the work up cold (new session, new machine, new person): `docs/10-handoff.md`.
 
 ## Hard rules
 - **Spec first.** Behaviour lives in `docs/01` (model) and `docs/02` (systems). Change the doc, add an ADR to `docs/04`, then change code. If code and doc disagree, the doc wins until an ADR says otherwise.
@@ -40,7 +41,7 @@ Research project: an LLM architecture derived from Bjarke Hammersholt Roune's 19
 **Phase 3 ladder work (the Embla follow-ups at `small` and 8 k), with Phase 2's simulator calibrated on the rig only.** Phase 0 exited 2026-09-02 and Phase 1 on 2026-11-02 (`docs/03 §5`). This section holds what a session needs to act; the history is `docs/04 §Session log` (condensed here on 2026-12-03, nothing was dropped from the log), the digest is `docs/09`, and per-hypothesis status is `docs/03 §1`.
 
 ### Running and queued (updated 2026-12-12: every queue is done, nothing is armed)
-Each queue is `/mnt/nvme/<name>.sh`, logs to `<name>.log`, and waits for its predecessor's `<timestamp> QUEUE DONE` line.
+Each queue is `/mnt/nvme/<name>.sh` (copied to `ops/queues/` on 2026-12-13), logs to `<name>.log`, and waits for its predecessor's `<timestamp> QUEUE DONE` line.
 
 | Queue | Runs | Reads | State |
 |---|---|---|---|
