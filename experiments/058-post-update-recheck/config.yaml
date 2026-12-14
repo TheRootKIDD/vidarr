@@ -1,0 +1,20 @@
+# Rig 058: throughput re-check after the system update of 2026-12-13/14 (kernel 7.2.5-200.fc44 ->
+# 7.3.8-200.fc44, NVIDIA driver 615.71.09 -> 620.85.02 via akmod; torch 2.13.0+cu130 unchanged).
+# Owed by CLAUDE.md "After the last queue" and docs/06 §7 ("after any driver change").
+# Bears on no hypothesis (silent on all): a rig check.
+# One 6-step DDP smoke (3.2e6 tokens) of the L5 preset, the L5 arm of rig 055 repeated: 4 x RTX 3060,
+# micro-batch 4, seed 0, run by hand on 2026-12-14 09:12-09:15 with the GPUs otherwise idle, 19 min
+# after boot, code at 219fe9b (model/, scripts/, costmodel/ identical to rig 055's 2f5c214 for the L5 path
+# except the qat-ft merge de07a01, trainer --init-from, unused here).
+# Reading: median step_s of steps 2-6 against rig 055's L5 arm (10.88 s, 48.2 k tok/s, 3.86 GiB,
+# held-out loss after 6 steps 8.4160).
+commands:
+  - python -m scripts.train.train --rung L5 --id 058-post-update-recheck/L5 --tokens 3.2e6 --micro-batch 4 --seed 0 --eval-every 1000
+arms:
+  L5: {}
+environment:
+  kernel: 7.3.8-200.fc44.x86_64            # uname -r
+  nvidia_driver: 620.85.02                 # nvidia-smi and modinfo -F version nvidia agree
+  torch: 2.13.0+cu130                      # .venv, CUDA 13.0, 4 devices visible
+  before: {kernel: 7.2.5-200.fc44, nvidia_driver: 615.71.09}
+outputs: the arm's directory holds config.yaml, log.jsonl, summary.json, train.log and the trainer's results.md

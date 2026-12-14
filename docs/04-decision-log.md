@@ -2263,6 +2263,7 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **Recommendation:** (c). No slot is free before ≈ Dec 13, the three mechanisms have to be checked for compatibility in the ADR, and the question that matters for H6 (does any combination close the gap to L1, which the best single arm leaves 79 % open) is a brainstorm question.
   - **State:** nothing queued; no ADR drafted.
 
+- **I55** *(2026-12-14, rig `058`)* **NVIDIA driver 620.85.02 reports a clock-event bit the old driver did not: `clocks_event_reasons.reliability` (0x400), active on all four cards under load and clear at idle. What does it signify, and should the trainer record it?** It is outside the trainer's thermal mask (0x20 | 0x40) and its power-cap bit (0x4), so `n_thermal` and `n_throttled` are unchanged in meaning, and rig `058`'s step time (0.998× rig `055`'s) and SM clocks (1920–1965 MHz) show no slowdown with it set. Not known: the driver's definition of the bit, and whether it was true but unreported on 615.71. Options: (a) leave it out of the log, note it in `06 §7` (done); (b) log it as its own field (`n_reliability`) beside `n_thermal`, a small trainer change on a branch before the next queue; (c) look up the driver's release notes first. Recommended: (c), then (b) only if the bit can precede a slowdown. Nothing depends on it now.
 
 ## Session log
 
@@ -3143,6 +3144,13 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-14 — system updated and rebooted (kernel 7.3.8, NVIDIA 620.85.02); rig `058`: L5's step 10.86 s vs rig `055`'s 10.88 s, throughput carries over; I55 opened
+- The user lifted the dnf exclude and ran the update and reboot on 2026-12-13/14 (agreed 2026-12-05). Before: kernel 7.2.5-200.fc44, NVIDIA 615.71.09. Now: **kernel 7.3.8-200.fc44, NVIDIA 620.85.02** (`nvidia-smi` and `modinfo` agree, four cards visible), torch 2.13.0+cu130 unchanged. Recorded in `06 §1` (new Software row) and `06 §7`.
+- **Rig `058`** (`experiments/058-post-update-recheck`), the L5 arm of rig `055` repeated 19 min after boot: median step (steps 2–6) **10.862 s against 10.882 s (0.998×)**, 48.27 k against 48.18 k tok/s, 3.861 GiB on both, held-out loss after six steps 8.415973 against 8.415978. Read as unchanged (the spread within either rig is 1.2 %). Bears on no hypothesis. No soak was run and the `scripts/bench/` microbenchmarks were not repeated.
+- A 25 s full-load probe afterwards: 58–66 °C, no thermal-slowdown flag, slowdown counters 0. The new driver shows a `reliability` clock-event bit (0x400) on all four cards under load; it is not in `n_thermal`. **I55** opened (recommended: read the release notes, log it only if it can precede a slowdown).
+- **The `excludepkgs=*nvidia*,akmod*` line in `/etc/dnf/dnf.conf` is commented out; the user puts it back before the next queue.**
+- No queue is armed. Open with the user: I52, I53, I54, I55; then the brainstorm. Next free: ladder id 220, rig 059, ADR-090, I56.
 
 ### 2026-12-13 — handoff written (`docs/10-handoff.md`); queue scripts copied into `ops/queues/`; nothing running
 - The user asked for everything to be written down so the work can be picked up later, also by another researcher or agent on another machine. `docs/10-handoff.md` holds the state, the open decisions (I52, I53, I54), what exists only on the rig (checkpoints, corpus, memory tables), setup on another machine, how runs, queues and write-ups are done, and the pitfalls.

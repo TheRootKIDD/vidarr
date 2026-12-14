@@ -9,7 +9,7 @@ done day to day. It does not repeat results; those are in `docs/09` (digest), `d
 ## 1. State in one paragraph
 
 Every queued experiment has finished; **nothing is running and no queue is armed**. 102
-training runs (`experiments/100`–`219`) and 56 rig measurements (`000`–`057`) are written up,
+training runs (`experiments/100`–`219`) and 57 rig measurements (`000`–`058`) are written up,
 committed and pushed to both remotes. The ablation ladder has been run at `screen` and `small`
 for most model-side points, plus two `medium` runs and five runs at 8 k context. The simulator
 (`sim/`) is at milestone 1 and calibrated on this rig only, so no systems result may be
@@ -60,6 +60,7 @@ removed.
 | **I52** | H20 and H21 both hold at 8 k at one seed (`216`, `217`). Run an 8 k confirmation, and in what form? | no run now; take it to the brainstorm |
 | **I53** | H24's first clause is supported at `small` (L8e pair `218`/`219`, −0.0846 vs L5). What follows: ADR-065's second test (blocked by ADR-075), a `medium` run, or nothing? | nothing now; a `medium` run is the question for the brainstorm |
 | **I54** | Rig `057`: FP4 after QAT fine-tune is +0.0191 on L5 (weakened) and +0.0176 on L0 (0.0002 inside the middle band). Run a from-scratch late-QAT `small` pair on L0 (≈ 20 h)? | no pair; close L10b′ |
+| **I55** | NVIDIA driver 620.85.02 shows a `reliability` clock-event bit (0x400) on every card under load (rig `058`); it is not in `n_thermal` and the step time is unchanged. Log it in the trainer? | read the driver's release notes first; log it only if it can precede a slowdown |
 
 **Parked for the post-ladder brainstorm** (the user asked for a session over all findings
 before the next big run):
@@ -83,12 +84,12 @@ open questions is `docs/04 §Open questions`.
 
 ## 5. Next steps on this rig, in order
 
-1. **System update** (agreed 2026-12-05, to be done with the user, GPUs idle): remove
-   `excludepkgs=*nvidia*,akmod*` from `/etc/dnf/dnf.conf`, `dnf upgrade`, wait for the akmod
-   build, reboot. State before: kernel 7.2.5-200.fc44, NVIDIA driver 615.71.09, Python 3.12.13,
-   torch 2.13.0+cu130. Afterwards record kernel and driver in `docs/06`, put the exclude back
-   before the next queue, and **re-check one rung's tokens/s** (e.g. a 6-step L5 smoke as in
-   rig `055`: 10.88 s per step, 48.2 k tok/s) before trusting new throughput numbers.
+1. ~~System update~~ **done 2026-12-13/14**: kernel 7.2.5-200.fc44 → 7.3.8-200.fc44, NVIDIA
+   driver 615.71.09 → 620.85.02, torch 2.13.0+cu130 unchanged; recorded in `docs/06 §1`. Rig
+   `058` re-checked L5's 6-step smoke: 10.86 s per step, 48.3 k tok/s, against rig `055`'s
+   10.88 s and 48.2 k, same memory and loss, so the throughput tables carry over. **Still to
+   do before the next queue: put `excludepkgs=*nvidia*,akmod*` back in `/etc/dnf/dnf.conf`**
+   (it is commented out). The new driver shows a `reliability` clock-event bit under load (I55).
 2. **The decisions of §4**, then the brainstorm.
 3. Whatever the brainstorm selects, by its own ADR, sized by a `screen` or a sizing rig first.
 
@@ -134,7 +135,7 @@ python -m scripts.train.train --rung <preset> --id <NNN-slug> --tokens <1e9|2.5e
 The trainer starts DDP on all visible GPUs itself, refuses to overwrite an existing id
 (`--resume` continues one), and writes `config.yaml`, `log.jsonl`, `summary.json` and a
 `results.md` stub. Sizes: `screen` 1 B tokens, one seed (≈ 6–11 h); `small` 2.5 B, two seeds
-(≈ 14–17 h each); `medium` 7 B, one seed. Next free ids: **ladder 220, rig 058**; ids are
+(≈ 14–17 h each); `medium` 7 B, one seed. Next free ids: **ladder 220, rig 059**; ids are
 never reused (burnt: 101–105, 118, 123–129, 139; `109` and `182` are partial).
 
 **A queue:** runs are chained by a shell script that waits for its predecessor's
