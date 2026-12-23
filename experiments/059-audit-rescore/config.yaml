@@ -1,0 +1,34 @@
+# Rig 059: audit of the finished record (2026-12-23), the measured part.
+# Bears on no hypothesis directly (silent on all); it checks the instruments every Tier-A verdict uses:
+# causality of the trained models, batch independence of evaluation, and train/held-out overlap.
+# Read-only on checkpoints; no training. GPUs otherwise idle; code at fce4215 (model/, scripts/ unchanged).
+# The proposals that follow from it are ADR-090 to ADR-096 (proposed) and I56 to I60 in docs/04.
+environment:
+  kernel: 7.3.9-200.fc44.x86_64          # uname -r (rig 058 was on 7.3.8; no throughput number here)
+  nvidia_driver: 620.85.02
+  torch: 2.13.0+cu130                    # .venv
+probes:
+  causal_probe:                          # scripts/causal_probe.py <run> <device>, fp32, eval mode
+    what: >-
+      hidden states of held-out window 0 against the same window with every token from position p on
+      replaced by uniform random ids, p in {T/4+7, T/2, T/2+9, 3T/4+3}; max |dh| at positions < p.
+      Also the same window run twice (determinism), and alone against batched with window 1.
+    runs: [116, 130, 132, 160, 178, 205, 207, 209, 211, 213, 218, 217]   # seed 0 of each; 217 at 8192
+    output: causal_probe.jsonl
+  l8b_batch_flip:                        # scripts/l8b_flip.py 178-l8b-pv-small-s0 cuda:0
+    what: >-
+      L8b-pv neighbours for 64 held-out windows computed in batches of 8 against one window at a time;
+      count of boundaries whose top-K rows differ, and held-out loss over the 64 windows at batch 1 vs 8.
+    output: l8b_batch_flip.json
+  dedup_rescore:
+    mask: >-
+      scripts/mask.py: every val.bin document (split at EOS) hashed whole and by its first 64 tokens
+      against every document of the 111 train shards; writes per-token masks dup_exact.npy and
+      dup_prefix.npy (not committed, 11 MB each; regenerate in ~5 min CPU). The document indices are in
+      dup_docs.json.
+    score: >-
+      scripts/score.py <device> <runs...>: the full held-out set (5606 x 2048 windows, the trainer's
+      final eval), bf16 autocast, mean loss over all target tokens, over targets outside exact
+      duplicates, outside first-64-token matches, and inside exact duplicates.
+    runs: [116, 117, 130, 119, 132, 133, 160, 161, 218, 219, 138, 142, 213, 214, 180, 181]
+    output: rescore_clean.jsonl

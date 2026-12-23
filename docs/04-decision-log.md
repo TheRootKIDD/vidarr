@@ -1969,6 +1969,178 @@ Consequences: `01 §4.4` and `01 §9`'s config comment state the split default. 
 
   The parameter-matched engram-vs-product-key question is recorded as unscheduled. Touches ADR-009, ADR-057, `01 §4.6`.
 
+### ADR-090 — Noise model: σ is one run's spread, so a difference is read against $\sigma_\Delta = \sigma\sqrt{1/n_a + 1/n_b}$; one rule for one-seed readings; readings at a line are indeterminate
+2026-12-23 · proposed (audit of 2026-12-23, rig `059`; I56)
+
+**Context.**
+- σ = 0.00296 is $\sqrt{\overline{d^2}/2}$ over twelve `small` pairs ($d$ = seed 1 − seed 0). That is the spread of **one run**.
+- A difference of two pair means therefore has SD $\sigma$, and every pair-vs-pair "kσ" in the record is right.
+- A one-seed vs one-seed difference has SD $\sqrt2\sigma$ = 0.0042, and one seed vs a pair mean has $\sqrt{1.5}\sigma$ = 0.0036. ADR-013 and ADR-066 §1 read both against σ, so every one-seed "kσ" is overstated by 1.22–1.41×. This covers `screen`, 8 k and `medium`.
+- σ was never measured at `screen` or at 8 k; it is borrowed from 2 k `small`.
+- With twelve pairs, σ itself is uncertain by about ±20 % (relative SE $1/\sqrt{24}$).
+- Seeds fix the data stream (`train.py:266`), and the stream is shared across arms, so arm comparisons are paired. Seed 0 scores worse than seed 1 in 15 of 20 `small` pairs (sign test p ≈ 0.04). The residual seed noise is ≈ 0.0026, so σ is slightly conservative for pair-vs-pair readings.
+- One-seed readings follow two rules. ADR-013 says *supports* if $\Delta \le T$ once $|\Delta| > 4\sigma$. ADR-066 §1, for the Embla steps, says a cost inside the allowance is *silent*. H15a at 8 k was read under the first rule; H21 at 8 k was "met" under ADR-086 §3, which cites the second.
+
+**Decision.**
+1. Every band of ADR-013 and ADR-066 is applied in units of $\sigma_\Delta = \sigma\sqrt{1/n_a + 1/n_b}$, with σ = 0.0030 until it is re-estimated. Every quoted "kσ" means $\Delta/\sigma_\Delta$.
+2. **One-seed readings follow ADR-066 §1 for every hypothesis.**
+   - $|\Delta| \le 4\sigma_\Delta$ is silent.
+   - A non-inferiority cost inside $T + 2\sigma_\Delta$ is silent; a single seed never *supports* a non-inferiority clause.
+   - $\Delta < -4\sigma_\Delta$ beats; $\Delta > T + 2\sigma_\Delta$ weakens.
+3. A reading within $0.5\,\sigma_\Delta$ of any line is reported as **at the line (indeterminate)**, whichever side it falls on. It may justify a further run by its own ADR; it is not a verdict.
+4. **Re-gradings** (the `results.md` files stay as written, since they are append-only; `03 §1`, `09`, README and CLAUDE.md change when this is accepted):
+
+| reading | Δ | was | $\Delta/\sigma_\Delta$ | becomes |
+|---|---|---|---|---|
+| H22, `204` − `162` (`screen`) | +0.0152 | weakened, 5.1σ | 3.6 | **silent** (ADR-082's closure stands as a scheduling decision) |
+| H4, `172` − `110` (`screen`) | +0.0145 | 4.8σ, silent leaning supports | 3.4 | silent (status unchanged, text corrected) |
+| H26, `193` − `112` (`screen`) | −0.0119 | "on the 4σ line" | 2.8 | silent; the `small` pair that followed shrank to −0.0074, the usual pattern after choosing from a noisy screen |
+| H15a at 8 k, `159` − `158` | +0.0252 | supported at one seed | 6.0 | **silent** (a cost inside $T$ = 0.0667); with the clean comparator `215`, +0.0190 (4.5), also silent |
+| H20 at 8 k, `216` − `215` | −0.0301 | 10.2σ, supported | 7.2 | beats its comparator (unchanged) |
+| H21 at 8 k, `217` − `216` | +0.0030 | met, 1.0σ | 0.7 | **silent** |
+| H25, L5f pair − L5 pair vs ADR-084's −0.0418 line | −0.0407 | weakened, 0.0011 past the line | 0.37 from the line | **at the line, indeterminate** |
+| H3 FP4 on L0 at `small` | +0.0176 | middle band (ADR-088) | — | see ADR-091 |
+
+**Consequences.**
+- `screen` "beats" needs 0.0168, not 0.0119.
+- The ADR-031 rule (a `small` pair after a `screen` win by > 4σ) uses the same 0.0168.
+- Nothing already run is re-run because of this ADR.
+- Touches ADR-013, ADR-066 §1, ADR-086 §3, ADR-084 §3.
+
+Bears on H3, H4, H15a, H20–H22, H25, H26.
+
+### ADR-091 — H3's FP4 line goes back to ADR-013's: ADR-088 §4's +0.0178 is withdrawn, and H3's FP4 clause is weakened at `small` on both bases
+2026-12-23 · proposed (I57; closes I54 if accepted)
+
+**Context.**
+- ADR-013 gives H3's FP4 clause $T = 2\sigma$ and *weakens* above $T + 2\sigma = 4\sigma$ = 0.0119. ADR-073 read `screen` with that line.
+- ADR-088 §4 (2026-12-02) states "$T$ = 2σ by ADR-013" and then sets the weakened line at **+0.0178, "4σ + 2σ"**, which is $T$ = 4σ. It also inserts a "middle band" that asks for more runs.
+- ADR-088 was written after `199`/`201` came in at +0.0142/+0.0165, just over the old line. No ADR records the change as a change.
+- Under ADR-013, L0's Δ96 = +0.0176 is weakened. L0 (+0.0174 / +0.0178 by seed) and L5 (+0.0191) are practically the same measurement, yet ADR-088 gives them different verdicts.
+- **Wrong noise model.** Δ96 is quantised − control from the *same* checkpoint on the *same* data. Seed σ is not its noise; the spread of Δ96 across the two seeds is 0.0004 on L0. A 2σ band of seed noise around it is a convention, not a test (I54's "0.0002 under the line").
+- **Scope.** The fake-quant is E2M1 in groups of **64** with a bf16 absmax scale (`model/quant.py`). That is coarser than MXFP4 (groups of 32, E8M0 scale) and NVFP4 (groups of 16, E4M3 scale plus a per-tensor fp32 scale). It ran on 77–100 M-parameter models, with 96 steps at the floor learning rate.
+
+**Decision.**
+1. The FP4 line is ADR-013's 4σ = 0.0119 (in $\sigma_\Delta$ per ADR-090; pair vs pair this is 0.0119). ADR-088 §4's middle band is withdrawn.
+2. H3's FP4 clause reads **weakened at `small` on L0 (+0.0176) and on L5 (+0.0191)**, stated for E2M1 in groups of 64 with a bf16 scale at this model size.
+3. I54 closes with no run.
+4. *Optional, minutes of GPU time, no verdict:* `probe_quant` post-training at groups of 32 and 16 on `116`/`132`, to show how much of the cost is the grouping. It needs `--group` if the script lacks it (code on a branch).
+
+Touches ADR-013, ADR-073, ADR-088. Bears on H3.
+
+### ADR-092 — H17 at `small` is re-graded *silent*: the pre-registered test was not run, the substitute passed by less than its own seed spread, and the general-text control gained more than the knowledge clause
+2026-12-23 · proposed (I57)
+
+**Context.**
+- **The pre-registered test was never run.** ADR-013's H17 test is ARC-Easy + ARC-Challenge accuracy up ≥ 1 point, **and** the knowledge slice down ≥ 2σ, with held-out Δ ≤ 2σ. The ARC half was never run. No ADR drops it: ADR-053 §7 introduced wiki-lead saying "the project has none yet". ADR-059 then set the wiki-lead split after `046` had shown the seed spread.
+- **The pass is inside its own seed spread.** The pair passes on the rest-of-lead clause by 0.0028 (−0.0148 against a 0.0120 floor). L5's own seeds differ by 0.013 on that split (`046`), and seed 1 alone misses (`179`).
+- **The control gained more.** The out-of-table control, Wikipedia leads *not* in the table, improved by −0.038, more than the rest-of-lead clause (−0.015). Covered minus control is −0.016 and rest minus control is +0.023 (`179` §3). The knowledge stays confined to the sentence the table holds, as `176`/`177` already found.
+- **No overall gain.** Held-out overall is −0.0017 (0.6σ).
+- **Outside the budget.** Retrieval (BGE on ≤ 32 tokens every 16 positions, plus an exact search over 2²⁰ × 768 rows) is ≈ 0.44 GFLOP per token forward, outside the 0.6 GFLOP training budget, and ≈ 34 % of the step (ADR-058 §5).
+- `medium` is +0.0026 (`181` − `180`; +0.0027 on clean text, rig `059`).
+
+**Decision.**
+1. H17 reads **silent at `small` (two seeds) and at `medium`**.
+2. The −0.054 on covered first sentences is recorded as what it is: the model reads the sentence the retriever hands it (reliance +0.052). That is not a knowledge gain beyond the control.
+3. ADR-075's stop stands.
+4. README and `09` drop "supported".
+
+Touches ADR-013, ADR-053, ADR-058, ADR-059. Bears on H17.
+
+### ADR-093 — FLOPs are reported as built for every arm; the summaries lead with the recurrent design's result against dense
+2026-12-23 · proposed (I56)
+
+**Context.** The audit recounted every preset's training FLOPs per token (3 × forward, head excluded, attention at the keys each block actually sees).
+
+| arm | GFLOP / token as built | note |
+|---|---|---|
+| L0 | 0.566 | |
+| L1 | 0.567 | |
+| L5 family (L5, L5-ne128, L5-pm, L5c, L7b, L8e) | 0.600–0.603 | **+5.9 % over L0/L1** (`model/config.py:316-324` solves to 0.600; the unit test accepts L0 within 10 %) |
+| `medium` | — | L5 is +4.6 % over a dense `medium` |
+| L5d, L5h (skeleton attends within its 512-token segment, ADR-029 (2), `model/model.py:145,158-163`) | 0.569 | at 2 k |
+| L5 (`158`) at 8 k | 0.934 | |
+| L5d family at 8 k | 0.795 | L5 is **+17.5 %** over it, which contradicts `06:61` ("the same for both arms") |
+| L5e | 0.647 | **+7.9 %** and +6.3 M params; `03:45`'s "nothing traded" is wrong, though the L5-r9 control addresses it |
+| L5g | 0.533 on paper | S iterations mask the cache rather than skip it (`model/middle.py:285-291`), and F iterations add a no-grad scoring pass; `217` took 28.0 h against `216`'s 26.0 h |
+| L8b / L8b-pv | +≈ 0.44 forward | retrieval, outside the count |
+
+Two small accounting errors:
+- The costmodel's router term uses the product-key formula ($2 d_r \lceil\sqrt{N_e}\rceil$). The router uses plain keys. Under 0.2 % of the budget.
+- L8e's deduction is $2d^2$ (forward) from a training budget; it should be $6d^2$. Rounding absorbs it.
+
+**What the record understates.**
+- The design point L5 ($N_e$ = 8) is +2.64 % *worse* than dense L0, with +5.9 % more compute.
+- Every $N_e$ = 8 recurrent arm (L5c, L5e, L5f, L5h, L5g, L8b-pv) is still worse than dense.
+- L8e only ties dense: −0.0057, 1.9σ; −0.0032 without near-duplicates (rig `059`), with +1.61 B table parameters.
+- L5-ne128's "beats dense by 1.24 %" is at 2.2× L0's non-embedding parameters. The win is the MoE's (L1 beats dense by 3.74 %), not the recurrence's.
+- None of this is in `09`'s summary paragraph, `09 §6`, or the README table.
+
+**Decision.**
+1. `costmodel/` gains an as-built count: per block, the keys it actually attends; per arm, the extra passes. Code goes on a branch (ADR-096).
+2. Every summary table (`09 §3`, README) gets a "GFLOP/token as built" column. `results.md` files from the next run on state it.
+3. New baselines are solved to the recurrent arms' as-built count, not to the 12-block dense figure.
+4. H15a's record notes that L5d changes two things: the middle block's global range and the skeleton's context. H21's "reads" clause is notional until the sparse iterations skip work.
+5. `09`'s summary paragraph and the README table open with the L5-vs-L0 result.
+
+Touches ADR-025, ADR-027, ADR-029. Bears on H6, H15a, H17, H21, H24.
+
+### ADR-094 — A fine-grained MoE baseline and a learning-rate check before H6 is read again
+2026-12-23 · proposed (I58)
+
+**Context.**
+- **L1 is coarse, not fine-grained.** CLAUDE.md asks for a matched-FLOPs fine-grained MoE baseline with every experiment. L1, called "fine-grained, DeepSeek-style" in `03:42`, the README and CLAUDE.md, is 8 experts, top-2, d_ff 1024, with no shared expert: coarse, Mixtral-style. `04` already noted the fine-grained baseline "is still owed".
+- **H6 confounds two things.** It compares L5-pm (204 experts of width 448, top-4: fine-grained) with L1 (coarse), so expert granularity and weight sharing move together. A real fine-grained layered baseline would likely widen the 1.67 % gap, but that is not measured.
+- **Missing baselines.** There is no L0 or L1 at 8 k or at `medium`.
+- **No learning-rate tuning.** Every arm has used lr 6e-4 with no sweep: a block shared across 8 iterations, a 204-expert router, a 1.6 B sparse table. Architecture gaps of 1–3 % are within what an lr mismatch can produce, so H6's "weakened" cannot tell architecture from tuning.
+- Wall-clock at `screen`: L0 ≈ 3.9 h (`116` ÷ 2.5), L1 5.6 h (`106`), L5 5.8 h (`110`), L5-pm 24.9 h (`153`).
+
+**Decision (proposed; one change per run, as the ladder requires).**
+1. **L1-fg preset.** Twelve layers. One shared expert plus routed experts of width 256 (L1's width ÷ 4), with $k$ chosen so the active FF width equals L1's. The count is solved by `costmodel/` to L1's parameters and as-built FLOPs (ADR-093), e.g. 31 routed + 1 shared, top-7. Run one `screen` arm against `106`. If it beats L1 by > $4\sigma_\Delta$, a `small` pair follows (≈ 28 h), and H6 is re-read against it.
+2. **lr check at `screen`.** lr ∈ {3e-4, 1.2e-3} beside the existing 6e-4, for L0, L1 and L5: six runs, ≈ 31 h. L5-pm (≈ 50 h for two) runs only if L5's best lr differs from L1's. If any arm's best lr beats 6e-4 by > $4\sigma_\Delta$, no between-architecture gap is quoted beyond `screen` until it is re-read at each arm's best lr.
+3. **Cost.** ≈ 37 h of `screen`, plus ≈ 28 h if (1) triggers. Ladder ids from `220`. The dnf exclude goes back before any queue is armed (CLAUDE.md).
+
+Not chosen:
+- A full µP / MSSP parametrisation (`05`: Vankadara et al. 2026). It is the principled fix but a model-code change; it is for the brainstorm.
+- Baselines at 8 k and `medium` now (≈ 26 h per 8 k run). They should accompany the next 8 k or `medium` arm instead.
+
+Bears on H6 and on every Tier-A architecture comparison.
+
+### ADR-095 — Held-out de-duplication: the clean subset is scored beside the full held-out set
+2026-12-23 · proposed (I56)
+
+**Context.**
+- Rig `059`: 811 of the 10 000 held-out documents (8.46 % of tokens) are exact copies of training documents, and 1132 (13.7 %) match a training document's first 64 tokens. FineWeb de-duplicates within a crawl dump only, and `tokenize_fineweb.py:166-174` excludes the held-out documents by position.
+- Masked out, no verdict-bearing difference moves by more than 0.0026 and no verdict changes.
+- Every arm scores the duplicates *worse* than clean text.
+- L8e's margin over L0 shrinks from −0.0057 to −0.0032.
+
+**Decision.**
+- From the next run on, the trainer's final eval and the `scripts/analysis` evals also report `val_loss_clean`, which masks `experiments/059-audit-rescore/dup_docs.json`'s exact duplicates.
+- The full figure stays the record, so `100`–`219` remain comparable.
+- The training stream is not changed: de-duplicating it would make old and new runs train on different corpora.
+- The arms most able to store literal text (L8e, any larger table) quote both figures.
+
+Touches ADR-014. Bears on H24 and every Tier-A reading.
+
+### ADR-096 — Latent defects fixed on a branch before the next queue
+2026-12-23 · proposed (I56)
+
+None of these changed a reported number (rig `059` and the audit's code reading).
+1. **L8e resume restarts the 1.61 B table.**
+   - `HostEngram.__init__` (`scripts/train/engram_host.py:62-85`) wipes `/dev/shm` and re-initialises the table.
+   - The checkpoint holds only bf16 values. The fp32 master copy, Adam's moments and $t$ are never saved, and `--resume` (`train.py:251-260`) never reloads the table.
+   - No L8e run was resumed (`log.jsonl` steps are contiguous). The `109`/`182` notes calling the resume path "sound" do not cover L8e.
+   - Fix: save and restore all four, plus a test.
+2. **`r_schedule: uniform`** evaluates at the last step's sampled $r$ (`train.py:313`). Fix: evaluate at $r_{max}$, or at a configured eval $r$. Every recorded config uses `fixed`.
+3. **`--init-from` re-seeds the data stream** (`base_step·7919`) instead of continuing it, contrary to ADR-088 §5's text. It was harmless for rig `057` (both arms share the stream). Fix the ADR text, not the code.
+4. **`test_no_future_leakage`** (`tests/test_model_semantics.py:218`) covers L0, L2, L5, L5b–e and L8, in eval mode only. Zero-initialised branches (the memory's $W_v$, engram $W_e$, L5f's mix) hide leaks through them. Fix: extend it to L5f, L5g, L5h, L8e, L8b, L8b-pv and L9, in train and eval mode, with zero-initialised parameters set non-zero. The audit's perturbation script is the template.
+5. **L8b's encoder batches its boundary queries with padding under fp16** (`teacher.py:103-115`). 3 % of neighbours depend on the batch, moving the loss by 1e-5 (rig `059`). Fix: bucket the queries by length, or encode without cross-query padding.
+6. **Costmodel:** the router term uses plain keys ($N_e d_r$); L8e's deduction uses $6d^2$; add the as-built count (ADR-093).
+7. **Mid-run evals use the first 976 windows** (≈ 17 % of held-out). Trend tables such as `219`'s "lead still shrinking" mix them with the full final figure. Fix: log the subset in `log.jsonl`, and compare like with like in write-ups.
+
+Each item lands with a unit test where one is possible, through the usual queue gate (ruff + pytest on the merged commit).
+
 ## Open questions
 
 ### For the note's author
@@ -2264,6 +2436,34 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **State:** nothing queued; no ADR drafted.
 
 - **I55** *(2026-12-14, rig `058`)* **NVIDIA driver 620.85.02 reports a clock-event bit the old driver did not: `clocks_event_reasons.reliability` (0x400), active on all four cards under load and clear at idle. What does it signify, and should the trainer record it?** It is outside the trainer's thermal mask (0x20 | 0x40) and its power-cap bit (0x4), so `n_thermal` and `n_throttled` are unchanged in meaning, and rig `058`'s step time (0.998× rig `055`'s) and SM clocks (1920–1965 MHz) show no slowdown with it set. Not known: the driver's definition of the bit, and whether it was true but unreported on 615.71. Options: (a) leave it out of the log, note it in `06 §7` (done); (b) log it as its own field (`n_reliability`) beside `n_thermal`, a small trainer change on a branch before the next queue; (c) look up the driver's release notes first. Recommended: (c), then (b) only if the bit can precede a slowdown. Nothing depends on it now.
+- **I56** *(2026-12-23, audit, rig `059`)* **Accept the audit's reporting and noise-model fixes: ADR-090 (σ_Δ, one rule for one-seed readings, readings at a line are indeterminate, and the re-gradings it lists), ADR-093 (FLOPs as built; summaries lead with L5 against dense), ADR-095 (clean subset scored beside the full set) and ADR-096 (latent defects fixed on a branch)?**
+  - Options:
+    - (a) accept all four;
+    - (b) accept the noise model for future readings only and leave past verdicts as written;
+    - (c) decline.
+  - Recommended: (a). ADR-090's re-gradings change wording, not runs: H22 and H15a at 8 k become silent, H21 at 8 k becomes silent, and H25 becomes indeterminate. ADR-093/095/096 change no past number.
+  - Once accepted, `03 §1`, `09`, README and CLAUDE.md are brought in line (the stale facts listed in the 2026-12-23 session log go with them).
+- **I57** *(2026-12-23, audit)* **Accept ADR-091 (H3's FP4 line back to ADR-013's 0.0119, so L0 at `small` is weakened and I54 closes) and ADR-092 (H17 silent at `small`)?**
+  - Both reverse verdicts the record states as current.
+  - ADR-091 removes a threshold change that no ADR declared as a change.
+  - ADR-092 replaces a "supported" resting on a substitute test, passed by 0.0028 with a control that gained more.
+  - Recommended: accept both.
+- **I58** *(2026-12-23, audit)* **Run ADR-094's checks before the brainstorm: a fine-grained layered baseline (L1-fg) and an lr check at `screen` for L0, L1 and L5?**
+  - Options:
+    - (a) both (≈ 37 h of `screen`; a `small` L1-fg pair, ≈ 28 h, only if it beats L1);
+    - (b) L1-fg only (≈ 6 h);
+    - (c) the lr check only (≈ 31 h);
+    - (d) neither, and record H6 as "weakened against a coarse layered MoE at one untuned lr".
+  - Recommended: (a). Every architecture verdict in the record rests on L1 being the right comparator and on 6e-4 suiting every arm, and neither has been checked.
+  - Needs: the dnf exclude restored, and a preset plus `costmodel/` solve for L1-fg on a branch.
+- **I59** *(2026-12-23, audit)* **H26 clause 3 changes two things at once: `211`/`212` swap ADR-004's bias controller for EQB *and* drop the auxiliary loss (it is applied only under `balance: aux_free`, `model/router.py:93`, so the configs' `aux_loss_coef: 0.001` is inert; `212` results.md: "router aux: none"); the comparator `138`/`142`'s controller balances only iteration 1's load (I43, closed on `203` at $N_e$ = 8 only). Also, the "aux-loss-free" bias controller in `09` runs with the aux loss on.**
+  - Options:
+    - (a) a `screen` arm at $N_e$ = 128 with the bias controller and no aux loss, against `112` and `193` (≈ 6 h);
+    - (b) record the confound in H26's line, and correct `09`'s wording, with no run.
+  - Recommended: (b). The effect is −0.0074 and only sets a default (ADR-089); (a) if a planned arm leans on EQB.
+- **I60** *(2026-12-23, audit)* **S0's calibration point (a) passes only after per-job overheads ($t_0$, `035`) and a batch efficiency η (`037`) were added the same day `034` missed by 2.6–12.4×. Both were timed on the same harness, checkpoint (`132`), key count (1792) and 1–256 sequence range as `034`. Without them the simulator is still 2.5–10× off (`038`). Relabel (a) as a composition check and require a held-out calibration configuration before any S-result is quoted?**
+  - Recommended: yes. The next calibration point should be a configuration whose overheads were not timed (e.g. `138` at $N_e$ = 128, or `180` at `medium`), predicted before it is measured.
+  - I1/I39 (point (b)) stay as they are; no S-result is quoted in the meantime, as now.
 
 ## Session log
 
@@ -3144,6 +3344,39 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-23 — audit of the record at the user's request; rig `059`; ADR-090–096 proposed; I56–I60 opened
+- **Scope.** The user asked for a critical review of the repo, experiments and results ("be very critical"), and allowed re-runs and the GPUs. Four read-only audits were made: model code for leakage, the train/eval pipeline, FLOPs matching with `costmodel/` and `sim/`, and reported numbers against verdicts. Two GPU probes followed (rig `059`). No training run was made. No code in `model/`, `scripts/` or `costmodel/` changed.
+- **What holds.**
+  - Every headline loss reproduces from `summary.json` to 4 dp, and every pair mean, %, gap share and σ multiple in `09 §3` and CLAUDE.md recomputes.
+  - All twelve tested checkpoints are causal (rig `059` §1). The audit's perturbation test on 23 presets, with zero-initialised branches set non-zero, found no leak.
+  - Token budgets match across arms, including L8e and the 8 k runs.
+  - Evaluation is deterministic and `model.eval()` with frozen balancers.
+  - The shared data streams make arm comparisons paired.
+- **What does not (the proposals).**
+  - One-seed σ multiples are overstated by up to √2 (ADR-090).
+  - H3's FP4 line moved from 4σ to 6σ without being declared (ADR-091).
+  - H17's "supported" rests on a substitute test passed inside its own seed spread (ADR-092).
+  - "Matched FLOPs" is +5.9 % in the recurrent arms' favour against L0/L1, and +17.5 % for L5 against the L5d family at 8 k. The summaries do not say that L5 loses to dense (ADR-093).
+  - There is no fine-grained MoE baseline and no lr tuning (ADR-094).
+  - 8.46 % of held-out tokens are training documents (ADR-095; no verdict moves).
+  - Seven latent defects, among them L8e's resume restarting the table (ADR-096).
+  - The H26 clause-3 confound (I59) and S0's calibration circularity (I60).
+- **Stale or wrong in the summaries, owed with I56** (not changed today, so the verdict wording changes once):
+  - `09`:
+    - Dated 2026-12-03 but reports to 12-12. "93 runs / 53 rig" should be 102 / 59. H20/H21 still say "8 k queued". L8e still says "at one seed".
+    - "FP4 ≈ 0.015 however it is trained" is wrong: post-training is +0.034 / +0.040.
+    - "With no aux loss" (H26) is backwards. "Flat past r = 8" refers to an L5d run that does not exist; the flatness is L5's `115`.
+    - "Two refinements improve on it": L5g is −0.0002, non-inferior, not an improvement.
+    - "Accounts for its wall-clock within 0.1 %": five runs report 0.2 %.
+    - H15a at 8 k quoted from the confounded `159`; `215` gives +0.57 %.
+  - README: "56 rig measurements"; H17 "supported".
+  - `03:45` and `01:95`: L5e "fits … with nothing traded".
+  - `03:42`, README and CLAUDE.md: L1 called "fine-grained, DeepSeek-style".
+  - `10`: "three decisions open"; four were.
+  - `06:61`: 8 k attention cost "the same for both arms".
+- **Not changed:** `ollama serve` was running idle and was left alone. The kernel is now 7.3.9-200.fc44; no throughput number was taken.
+- No queue is armed. Open with the user: I52–I55 as before, and I56–I60. Next free: ladder id 220, rig 060, ADR-097, I61.
 
 ### 2026-12-14 — system updated and rebooted (kernel 7.3.8, NVIDIA 620.85.02); rig `058`: L5's step 10.86 s vs rig `055`'s 10.88 s, throughput carries over; I55 opened
 - The user lifted the dnf exclude and ran the update and reboot on 2026-12-13/14 (agreed 2026-12-05). Before: kernel 7.2.5-200.fc44, NVIDIA 615.71.09. Now: **kernel 7.3.8-200.fc44, NVIDIA 620.85.02** (`nvidia-smi` and `modinfo` agree, four cards visible), torch 2.13.0+cu130 unchanged. Recorded in `06 §1` (new Software row) and `06 §7`.
