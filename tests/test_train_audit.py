@@ -201,11 +201,11 @@ def test_bge_query_encoding_under_fp16_is_batch_independent() -> None:
 def test_fake_quant_scales_per_group_of_the_given_size(group: int) -> None:
     from model.quant import fake_quant, set_qat, swap_linears
 
-    w = torch.full((2, 64), 0.5)
-    w[:, 0] = 12.0  # an outlier in the first group only: its scale is 2, so 0.5 -> 0.25 -> 0
+    w = torch.full((2, 64), 3.0)  # a group of 3s has scale 0.5: exact
+    w[:, 0] = 48.0  # an outlier in the first group only: scale 8, so 3 -> 0.375 -> 0.5 -> 4
     q = fake_quant(w, "fp4_e2m1", group)
-    assert torch.equal(q[:, 1:group], torch.zeros(2, group - 1))
-    assert torch.equal(q[:, group:], torch.full((2, 64 - group), 0.5))  # own scale: exact
+    assert torch.equal(q[:, 1:group], torch.full((2, group - 1), 4.0))
+    assert torch.equal(q[:, group:], torch.full((2, 64 - group), 3.0))
     if group > 32:
         return  # the toy model's narrowest input (expert width 32) takes groups up to 32
     torch.manual_seed(0)
