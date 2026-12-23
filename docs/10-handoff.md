@@ -1,4 +1,4 @@
-# 10 — Handoff: state on 2026-12-13 and how to pick the work up
+# 10 — Handoff: state on 2026-12-23 and how to pick the work up
 
 Written for someone who has never seen the project: a later session on the same rig, or
 another researcher (or agent) on another machine. It holds what the other documents do not:
@@ -8,13 +8,16 @@ done day to day. It does not repeat results; those are in `docs/09` (digest), `d
 
 ## 1. State in one paragraph
 
-Every queued experiment has finished; **nothing is running and no queue is armed**. 102
-training runs (`experiments/100`–`219`) and 57 rig measurements (`000`–`058`) are written up,
-committed and pushed to both remotes. The ablation ladder has been run at `screen` and `small`
-for most model-side points, plus two `medium` runs and five runs at 8 k context. The simulator
-(`sim/`) is at milestone 1 and calibrated on this rig only, so no systems result may be
-quoted. Three decisions are open with the user (§4). The agreed next step on the rig is a
-system update and reboot (§5), then a findings brainstorm before any further long run.
+**Nothing is running.** 102 training runs (`experiments/100`–`219`) and 58 rig measurements
+(`000`–`059`) are written up, committed and pushed to both remotes. The ablation ladder has been
+run at `screen` and `small` for most model-side points, plus two `medium` runs and five runs at
+8 k context. On 2026-12-23 an audit of the whole record (rig `059`) led to ADR-090–097, all
+accepted: verdicts re-graded (read every difference in $\sigma_\Delta$), FLOPs reported as
+built, the summaries lead with the design point losing 2.64 % to dense, and a fine-grained
+layered baseline plus an lr check (ADR-094) come before the brainstorm. Their code is on branch
+`audit-fixes`; `queue_screen_30` merges it and runs `220`–`226` (≈ 43 h) but is **not launched**:
+the dnf exclude must be restored first (§5). The simulator (`sim/`) is at milestone 1; its rig
+check is a composition check, not a calibration (ADR-097), so no systems result may be quoted.
 
 ## 2. Reading order
 
@@ -51,16 +54,19 @@ must move, copy `/mnt/nvme/ckpt` (or the few runs needed: the `small` comparator
 **Git:** `main` holds everything. The other branches (`embla`, `i44b`, `l3c-i33`, `l6-adr041`,
 `sim-m1`, `l8e-updater`, `qat-ft`, `worktree-agent-…`) are all merged (0 commits ahead of
 `main`) and can be deleted. One stale worktree exists on the rig, `../vidarr-embla`; it can be
-removed.
+removed. **Except `audit-fixes`** (worktree `../vidarr-audit`), which waits for `queue_screen_30` to merge it.
 
 ## 4. Open decisions (the user's; nothing is queued for any of them)
 
+Closed on 2026-12-23: I54 and I56–I60 (the audit; ADR-090–097 accepted).
+
+
 | Id | Question | Recommended |
 |---|---|---|
-| **I52** | H20 and H21 both hold at 8 k at one seed (`216`, `217`). Run an 8 k confirmation, and in what form? | no run now; take it to the brainstorm |
+| **I52** | H20 beats its comparator and H21 is silent (within its allowance) at 8 k at one seed (`216`, `217`), so ADR-086 §4's trigger holds. Run an 8 k confirmation, and in what form? | no run now; take it to the brainstorm |
 | **I53** | H24's first clause is supported at `small` (L8e pair `218`/`219`, −0.0846 vs L5). What follows: ADR-065's second test (blocked by ADR-075), a `medium` run, or nothing? | nothing now; a `medium` run is the question for the brainstorm |
-| **I54** | Rig `057`: FP4 after QAT fine-tune is +0.0191 on L5 (weakened) and +0.0176 on L0 (0.0002 inside the middle band). Run a from-scratch late-QAT `small` pair on L0 (≈ 20 h)? | no pair; close L10b′ |
 | **I55** | NVIDIA driver 620.85.02 shows a `reliability` clock-event bit (0x400) on every card under load (rig `058`); it is not in `n_thermal` and the step time is unchanged. Log it in the trainer? | read the driver's release notes first; log it only if it can precede a slowdown |
+| **I61** | A single-GPU re-score of `130` sits 1.5e-4 below its recorded final eval, on `main` and on `audit-fixes` alike. What makes the offset? | re-score `220` once it finishes; act only if the offset varies by arm |
 
 **Parked for the post-ladder brainstorm** (the user asked for a session over all findings
 before the next big run):
@@ -75,8 +81,9 @@ before the next big run):
 **Proposed ADRs, not accepted:** ADR-065 (L8e beside L8b-pv; see I53), ADR-024 (parallel
 prefill), ADR-028 (unit-model revisions from the author's hardware document).
 
-**Systems side:** I39 (the published calibration point is inconclusive) blocks quoting any
-S-result; I35 ($w_{max}$ has no value). The second calibration point for `sim/` is not chosen.
+**Systems side:** S0's point (a) is a composition check (ADR-097); a held-out local
+configuration (e.g. `138` or `180`), predicted before it is measured, is owed. I39 (the published
+calibration point is inconclusive) blocks quoting any S-result; I35 ($w_{max}$ has no value).
 
 **Ladder rungs not run:** L9 (index over $\mathcal{G}$, H15b), L10a (2:4 sparsity, H3's other
 clause), L11 (per-vector LoRA, H18), L4 (two streams, H12; optional, last). The full list of
@@ -90,8 +97,14 @@ open questions is `docs/04 §Open questions`.
    10.88 s and 48.2 k, same memory and loss, so the throughput tables carry over. **Still to
    do before the next queue: put `excludepkgs=*nvidia*,akmod*` back in `/etc/dnf/dnf.conf`**
    (it is commented out). The new driver shows a `reliability` clock-event bit under load (I55).
-2. **The decisions of §4**, then the brainstorm.
-3. Whatever the brainstorm selects, by its own ADR, sized by a `screen` or a sizing rig first.
+2. **`queue_screen_30`** (ADR-094, ≈ 43 h): restore the dnf exclude, then
+   `nohup /mnt/nvme/queue_screen_30.sh > /mnt/nvme/queue_screen_30.nohup 2>&1 &`. It merges
+   `audit-fixes`, gates, runs `220` (L1-fg vs `106`) and `221`–`226` (lr 3e-4 / 1.2e-3 on L0,
+   L1, L5), and writes `post_queue30/report.txt`. If L1-fg beats L1 by > 4 $\sigma_\Delta$, a
+   `small` pair follows by its own ADR; if any arm's best lr beats 6e-4 by > 4 $\sigma_\Delta$,
+   no between-architecture gap is quoted beyond `screen` until re-read (ADR-094 §2).
+3. **The decisions of §4**, then the brainstorm.
+4. Whatever the brainstorm selects, by its own ADR, sized by a `screen` or a sizing rig first.
 
 Unrelated to the project but on the same machine: `/mnt/nvme/models/mistral-small-4` (188 GB)
 and the user's llama.cpp plan in their home directory. It is the user's side task and shares

@@ -19,7 +19,7 @@ The project takes the 19 points of Bjarke Hammersholt Roune's note "The big-DC M
 | optimiser | AdamW, β = (0.9, 0.95), weight decay 0.1, grad-clip 1.0; lr 6e-4, 2 % warm-up, cosine to 6e-5, the same for every arm and never tuned (an lr check is ADR-094's) |
 | numerics | bf16 autocast; per-iteration activation checkpointing on the recurrent rungs |
 | hardware | 4 × RTX 3060 12 GB, DDP with gradient accumulation, NCCL bounced through host memory |
-| matched FLOPs | widths are solved by `costmodel/` to ≈ 0.6 GFLOP per training token (ADR-025). **As built they are not equal** (ADR-093): dense L0 and layered L1 cost 0.566–0.567, the recurrent arms 0.600–0.603 (+5.9 %), L5e 0.647; L5d/L5h's skeleton attends within its 512-token segment, so they cost 0.569 at 2 k, and at 8 k L5 costs 17.5 % more than them; retrieval (L8b) adds ≈ 0.44 GFLOP forward outside the count. §3 lists each arm's figure |
+| matched FLOPs | widths are solved by `costmodel/` to ≈ 0.6 GFLOP per training token (ADR-025). **As built they are not equal** (ADR-093): dense L0 costs 0.566 and layered L1 0.573; the recurrent arms 0.600–0.603 (+5.9 % over L0, +4.6–4.8 % over L1), L5e 0.647; L5d/L5h's skeleton attends within its 512-token segment, so they cost 0.574 at 2 k, and at 8 k L5 costs 17.4 % more than them; retrieval (L8b) adds ≈ 0.44 GFLOP forward outside the count. §3 lists each arm's figure |
 
 **Evaluation.** Held-out cross-entropy in nats per token at the end of training, against the matched baseline. The seed spread of one run, from twelve `small` pairs, is σ = 0.0030 nats (±20 %); it was never measured at `screen` or 8 k. A difference is read against $\sigma_\Delta = \sigma\sqrt{1/n_a + 1/n_b}$ (ADR-090): 0.0030 for a pair against a pair, 0.0042 for one seed against one. "Matches" is within 2 $\sigma_\Delta$, a difference counts beyond 4 $\sigma_\Delta$ (0.0119 pair against pair, 0.0168 at one seed); a single seed never supports a "costs at most" clause, and a reading within 0.5 $\sigma_\Delta$ of a line is *indeterminate*. A `screen` result is a direction; a `small` pair is a verdict. The dense reference is $L_{ref}$ = 3.3358 at `screen` and 2.9958 at `small`.
 
@@ -30,7 +30,7 @@ The project takes the 19 points of Bjarke Hammersholt Roune's note "The big-DC M
 | H2 | parallel attention + FF costs ≤ 1 % | **supported** (quality clause, two seeds) | L2 pair 2.8851 vs L1 pair 2.8839; the 1.7 % gain seen at `screen` is gone at 2.5 B. Latency clause waits on the simulator |
 | H3 | FP4 weights cost ≤ 2σ | **weakened at `screen`** on every arm and **at `small` on L0 and L5** | post-training +0.034 / +0.040, late QAT +0.014 / +0.017, QAT from step 0 +0.015 / +0.026 (L0 / L5). At `small` (rig `057`, 96 QAT fine-tune steps from the finished checkpoints against a bf16 control, two seeds): +0.0176 on L0 and +0.0191 on L5, both over ADR-013's 0.0119 line (ADR-091 withdrew a later +0.0178 line); the gap is flat from 96 to 192 steps. Stated for E2M1 in groups of 64 with a bf16 scale, coarser than MXFP4 or NVFP4, at 77–100 M parameters. The 2:4 half is not run |
 | H4 | unit-sized experts ($g$ = 1) within 1 % of fine sub-experts | closed at `screen`: silent, leaning supports | splitting each expert in four is +0.0145, 3.4 $\sigma_\Delta$ *worse* (`172`, one seed) |
-| H6 | one shared block matches a stack at matched params and FLOPs | **weakened** (two seeds), against a coarse layered MoE at one untuned lr | L5-pm pair 2.9321, +1.67 % vs the L1 pair, at +5.9 % FLOPs as built in L5-pm's favour; the `screen` lead was a 1 B-token effect (crossing at ≈ 0.58 B). L5-pm is fine-grained (204 experts, top-4), L1 coarse (8, top-2), so granularity and sharing move together; a fine-grained layered baseline L1-fg and an lr check run next (ADR-094) |
+| H6 | one shared block matches a stack at matched params and FLOPs | **weakened** (two seeds), against a coarse layered MoE at one untuned lr | L5-pm pair 2.9321, +1.67 % vs the L1 pair, at +4.8 % FLOPs as built in L5-pm's favour; the `screen` lead was a 1 B-token effect (crossing at ≈ 0.58 B). L5-pm is fine-grained (204 experts, top-4), L1 coarse (8, top-2), so granularity and sharing move together; a fine-grained layered baseline L1-fg and an lr check run next (ADR-094) |
 | H7 | learned depth saves ≥ 30 % FLOPs at ≤ 1 % loss | closed **silent** at `screen` | no learned-depth arm (four runs) beats a fixed depth of the same mean; fixed $r$ = 4 already costs only +0.72 % |
 | H8 | two-layer experts at ≤ 2σ | **weakened** (two seeds) | L7b pair +0.58 % vs the L5 pair; the fabric-bytes half waits on the simulator |
 | H12 | two streams | not run (optional; the author suggests leaving it out) | |
@@ -49,23 +49,25 @@ The project takes the 19 points of Bjarke Hammersholt Roune's note "The big-DC M
 
 ## 3. Results at `small` (2.5 B tokens, pair means)
 
-| Rung | What it is | Pair | Held-out | Against |
-|---|---|---|---|---|
-| L0 | 12 dense blocks | `116`/`117` | **2.9958** | $L_{ref}$ |
-| L1 | layered MoE, 8 experts per layer, top-2 | `130`/`119` | 2.8839 | −3.74 % vs L0 |
-| L2 | L1 in parallel form | `120`/`121` | 2.8851 | +0.04 % vs L1 |
-| L3 / L3b | L2 + three multi-token heads / with a curriculum | `122`/`131`, `156`/`157` | 2.9682 / 2.9447 | +2.88 % / +2.06 % vs L2 |
-| L5 | 2 dense blocks, one MoE block × 8 iterations, 2 dense blocks | `132`/`133` | 3.0748 | +2.64 % vs L0 |
-| L5-ne128 | L5 with 128 experts, top-4 | `138`/`142` | 2.9587 | +2.60 % vs L1 (68 % of its params) |
-| L5-pm | L5 at L1's parameters and FLOPs (204 experts) | `160`/`161` | 2.9321 | **+1.67 % vs L1** |
-| L5c | L5 with attention weights untied per iteration | `149`/`150` | 3.0225 | −1.70 % vs L5 |
-| L5e | L5 with a second, slower weight set | `154`/`155` | 3.0454 | −0.96 % vs L5 |
-| L7b | L5 with two-layer experts | `143`/`144` | 3.0926 | +0.58 % vs L5 |
-| L5d | L5 + global attention over final vectors only | `134`/`135`, `205`/`206` | 3.0896 / 3.0885 | +0.48 % vs L5 |
-| L5h | L5d with the global cache written at iteration 1 | `207`/`208` | 3.0755 | −0.0130 vs L5d, +0.0007 vs L5 |
-| L5g | L5d reading the full cache at 2 of 8 iterations | `209`/`210` | 3.0883 | −0.0002 vs L5d |
-| L8b | L5 + sentence retrieval every 16 tokens | `176`/`177` | 3.0870 | +0.0122 vs L5 |
-| L8b-pv | L8b with its maps computed once per boundary (wider experts) | `178`/`179` | 3.0730 | −0.0017 vs L5 |
+| Rung | What it is | Pair | Held-out | Against | GFLOP/token as built |
+|---|---|---|---|---|---|
+| L0 | 12 dense blocks | `116`/`117` | **2.9958** | $L_{ref}$ | 0.566 |
+| L1 | layered MoE, 8 experts per layer, top-2 | `130`/`119` | 2.8839 | −3.74 % vs L0 | 0.573 |
+| L2 | L1 in parallel form | `120`/`121` | 2.8851 | +0.04 % vs L1 | 0.573 |
+| L3 / L3b | L2 + three multi-token heads / with a curriculum | `122`/`131`, `156`/`157` | 2.9682 / 2.9447 | +2.88 % / +2.06 % vs L2 | 0.577 |
+| L5 | 2 dense blocks, one MoE block × 8 iterations, 2 dense blocks | `132`/`133` | 3.0748 | +2.64 % vs L0 | 0.600 |
+| L5-ne128 | L5 with 128 experts, top-4 | `138`/`142` | 2.9587 | +2.60 % vs L1 (68 % of its params) | 0.601 |
+| L5-pm | L5 at L1's parameters and FLOPs (204 experts) | `160`/`161` | 2.9321 | **+1.67 % vs L1** | 0.601 |
+| L5f | L5 with a learned mix over finished iterations (attention residuals) | `213`/`214` | 3.0341 | −1.32 % vs L5 | 0.600 |
+| L8e | L5 + a 1.61 B-parameter hashed 2/3-gram table in host RAM | `218`/`219` | 2.9901 | −2.75 % vs L5, −0.19 % vs L0 | 0.603 |
+| L5c | L5 with attention weights untied per iteration | `149`/`150` | 3.0225 | −1.70 % vs L5 | 0.600 |
+| L5e | L5 with a second, slower weight set | `154`/`155` | 3.0454 | −0.96 % vs L5 | 0.647 |
+| L7b | L5 with two-layer experts | `143`/`144` | 3.0926 | +0.58 % vs L5 | 0.600 |
+| L5d | L5 + global attention over final vectors only | `134`/`135`, `205`/`206` | 3.0896 / 3.0885 | +0.48 % vs L5 | 0.574 |
+| L5h | L5d with the global cache written at iteration 1 | `207`/`208` | 3.0755 | −0.0130 vs L5d, +0.0007 vs L5 | 0.574 |
+| L5g | L5d reading the full cache at 2 of 8 iterations | `209`/`210` | 3.0883 | −0.0002 vs L5d | 0.541 on paper, 0.579 computed (sparse reads mask, not skip) |
+| L8b | L5 + sentence retrieval every 16 tokens | `176`/`177` | 3.0870 | +0.0122 vs L5 | 0.594 + 0.443 retrieval outside the count |
+| L8b-pv | L8b with its maps computed once per boundary (wider experts) | `178`/`179` | 3.0730 | −0.0017 vs L5 | 0.593 + 0.443 retrieval outside the count |
 
 At `medium` (7 B tokens, $d$ = 1024, $r$ = 16, one seed): L5 2.7250 (`180`), L8b-pv 2.7276 (`181`).
 
