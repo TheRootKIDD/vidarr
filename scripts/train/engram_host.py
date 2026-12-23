@@ -16,10 +16,18 @@ The update rule and the order of every sum are those of the one-process updater 
 (`197`); only who applies which rows changed (ADR-087). The table's gradients are not in the
 trainer's global-norm clip (they never reach a parameter). The trained values are saved beside
 the checkpoint (`engram_values.bf16`) for evaluation.
+
+Resume (ADR-096 §1): every checkpoint also holds the fp32 master copy, both Adam moments and
+the step counter t (`engram_master.f32`, `engram_m.f32`, `engram_v.f32`, `engram_state.json`,
+the last written once the others are in place). `restore=<ckpt dir>` loads them into fresh
+shared memory instead of re-initialising the table. A crashed run's `/dev/shm` state is still
+discarded: it can be ahead of the checkpoint the model and optimiser resume from, so the
+checkpoint is the one consistent copy.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -34,6 +42,8 @@ from model.engram import Engram
 
 SHM = Path("/dev/shm")
 VALUES_FILE = "engram_values.bf16"
+STATE_FILES = {"master": "engram_master.f32", "m": "engram_m.f32", "v": "engram_v.f32"}
+STATE_META = "engram_state.json"
 BLOCK_ROWS = 1024  # rows per update block: the block's arithmetic stays in cache
 
 
@@ -51,14 +61,39 @@ def load_values(ckpt_dir: Path, cfg: EngramCfg, d: int) -> Tensor:
     return _shared(ckpt_dir / VALUES_FILE, cfg.rows * d, torch.bfloat16).view(cfg.rows, d)
 
 
+def load_state_meta(ckpt_dir: Path) -> dict[str, int]:
+    """The saved table state's {step, t, rows, d}; refuses a checkpoint without the state."""
+    meta = Path(ckpt_dir) / STATE_META
+    if not meta.exists():
+        raise RuntimeError(
+            f"{ckpt_dir} holds no L8e optimiser state ({STATE_META}): checkpoints before "
+            "ADR-096 saved only the bf16 values, so the table cannot be resumed from it"
+        )
+    return json.loads(meta.read_text())
+
+
 class HostEngram:
     def __init__(
-        self, cfg: EngramCfg, d: int, run_id: str, rank: int, world: int, seed: int
+        self,
+        cfg: EngramCfg,
+        d: int,
+        run_id: str,
+        rank: int,
+        world: int,
+        seed: int,
+        restore: Path | None = None,
     ) -> None:
+        """`restore`: a checkpoint directory whose saved table state (master, m, v, t) replaces
+        the random initialisation (resume, ADR-096 §1)."""
         self.cfg, self.d, self.rank, self.world = cfg, d, rank, world
         tag = re.sub(r"[^A-Za-z0-9_.-]", "_", run_id)
         self.dir = SHM / f"bigmoe-engram-{tag}"
         n = cfg.rows * d
+        meta = None if restore is None else load_state_meta(restore)
+        if meta is not None and (meta["rows"], meta["d"]) != (cfg.rows, d):
+            raise RuntimeError(
+                f"saved L8e state is {meta['rows']} x {meta['d']}, not {cfg.rows} x {d}"
+            )
         if rank == 0:
             self.dir.mkdir(exist_ok=True)
             for f in self.dir.iterdir():  # a crashed run's leftovers
@@ -73,7 +108,13 @@ class HostEngram:
         self.hdr = [_shared(self.dir / f"hdr.{r}", world + 2, torch.int64) for r in range(world)]
         self.touched = _shared(self.dir / "touched", world, torch.int64)
         self._bufs: dict[int, tuple[int, Tensor, Tensor]] = {}
-        if rank == 0:
+        if rank == 0 and restore is not None:
+            for name, f in STATE_FILES.items():
+                saved = _shared(Path(restore) / f, n, torch.float32).view(cfg.rows, d)
+                getattr(self, name).copy_(saved)
+            for i in range(0, cfg.rows, 1 << 16):
+                self.values[i : i + (1 << 16)] = self.master[i : i + (1 << 16)].to(torch.bfloat16)
+        elif rank == 0:
             g = torch.Generator().manual_seed(seed + 0xE6)
             for i in range(0, cfg.rows, 1 << 16):  # chunked init: no 6 GB temporary
                 blk = torch.randn(min(1 << 16, cfg.rows - i), d, generator=g) * cfg.init_std
@@ -82,7 +123,8 @@ class HostEngram:
             self.m.zero_()
             self.v.zero_()
         _barrier()
-        self.t = 0
+        self.t = 0 if meta is None else int(meta["t"])
+        self.restored_step = None if meta is None else int(meta["step"])
         self.last: dict[str, float] = {}
 
     def _buf(self, r: int) -> tuple[Tensor, Tensor]:
@@ -182,12 +224,23 @@ class HostEngram:
             "engram_update_s": time.time() - t1,
         }
 
-    def save(self, ckpt_dir: Path) -> None:
-        """rank 0: the bf16 values beside the checkpoint (evaluation reads them)."""
+    def save(self, ckpt_dir: Path, step: int) -> None:
+        """rank 0: the bf16 values beside the checkpoint (evaluation reads them), and the state a
+        resume needs: fp32 master, Adam's m and v, and t (ADR-096 §1). The trainer saves the
+        model checkpoint first and this metadata file last, so a crash in between leaves the
+        previous step's metadata beside a newer checkpoint, which the trainer's step check
+        refuses."""
         ckpt_dir.mkdir(parents=True, exist_ok=True)
-        tmp = ckpt_dir / (VALUES_FILE + ".tmp")
-        _write(self.values, tmp)
-        tmp.replace(ckpt_dir / VALUES_FILE)
+        for t, f in [(self.values, VALUES_FILE)] + [
+            (getattr(self, name), f) for name, f in STATE_FILES.items()
+        ]:
+            tmp = ckpt_dir / (f + ".tmp")
+            _write(t, tmp)
+            tmp.replace(ckpt_dir / f)
+        meta = {"step": step, "t": self.t, "rows": self.cfg.rows, "d": self.d}
+        tmp = ckpt_dir / (STATE_META + ".tmp")
+        tmp.write_text(json.dumps(meta) + "\n")
+        tmp.replace(ckpt_dir / STATE_META)
 
     def close(self) -> None:
         _barrier()

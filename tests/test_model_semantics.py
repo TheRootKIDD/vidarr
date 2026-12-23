@@ -1876,6 +1876,57 @@ def test_engram_host_owner_partitioned_update_equals_the_one_process_updater() -
         hosts[0].close()
 
 
+def test_engram_host_resume_restores_master_moments_and_t(tmp_path: Path) -> None:
+    """ADR-096 §1: a run resumed from a checkpoint continues the table's Adam exactly as the
+    uninterrupted run does (master, m, v, t restored), where a fresh table would not; and a
+    checkpoint without the state, or from another step, is refused."""
+    from types import SimpleNamespace
+
+    from scripts.train.engram_host import STATE_META, HostEngram, load_state_meta
+
+    d, n_ord = 8, 2
+    cfg = dc.replace(ladder("L8e").engram, rows=64)
+    lr, betas, eps = 1e-2, (0.9, 0.95), 1e-8
+
+    def steps(h: HostEngram, seed: int, n: int) -> None:
+        gen = torch.Generator().manual_seed(seed)
+        for _ in range(n):
+            ids = torch.randint(0, 64, (1, 7, n_ord), generator=gen)
+            rows = torch.zeros(1, 7, d, requires_grad=True)
+            rows.grad = torch.randn(1, 7, d, generator=gen)
+            h.scatter(SimpleNamespace(pending=[(ids, rows)]))
+            h.apply(lr, betas, eps)
+
+    def state(h: HostEngram) -> list[torch.Tensor]:
+        return [h.master.clone(), h.m.clone(), h.v.clone(), h.values.clone()]
+
+    ref = HostEngram(cfg, d, "pytest-engram-resume-a", 0, 1, seed=0)
+    try:
+        steps(ref, 1, 3)
+        ref.save(tmp_path, step=3)
+        steps(ref, 2, 2)  # the uninterrupted run
+        want, t_want = state(ref), ref.t
+    finally:
+        ref.close()
+    assert load_state_meta(tmp_path) == {"step": 3, "t": 3, "rows": 64, "d": d}
+    res = HostEngram(cfg, d, "pytest-engram-resume-b", 0, 1, seed=0, restore=tmp_path)
+    fresh = HostEngram(cfg, d, "pytest-engram-resume-c", 0, 1, seed=0)
+    try:
+        assert res.t == 3 and res.restored_step == 3 and fresh.restored_step is None
+        steps(res, 2, 2)
+        steps(fresh, 2, 2)
+        assert res.t == t_want == 5
+        for got, exp in zip(state(res), want, strict=True):
+            assert torch.equal(got, exp)
+        assert not torch.equal(fresh.master, want[0])  # the old resume path: a restarted table
+    finally:
+        res.close()
+        fresh.close()
+    (tmp_path / STATE_META).unlink()
+    with pytest.raises(RuntimeError, match="no L8e optimiser state"):
+        HostEngram(cfg, d, "pytest-engram-resume-d", 0, 1, seed=0, restore=tmp_path)
+
+
 # ---- ADR-072: L5f (attention residuals over iterations) ------------------------------------
 def test_l5f_mix_is_uniform_at_init_and_learns() -> None:
     torch.manual_seed(0)
