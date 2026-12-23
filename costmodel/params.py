@@ -38,18 +38,20 @@ def expert_params(model: Model, d_ff: int | None = None) -> int:
 
 
 def experts_total_params(model: Model, d_ff: int | None = None) -> int:
-    """All $N_e$ experts of the middle block."""
-    return model.experts.n_e * expert_params(model, d_ff)
+    """All $N_e$ routed experts of the middle block, plus any shared ones (ADR-094)."""
+    return (model.experts.n_e + model.experts.n_shared) * expert_params(model, d_ff)
 
 
 def router_params(model: Model) -> int:
-    """Product-key router (`docs/01 §4.4`, ADR-004).
+    """Router (`docs/01 §4.4`, ADR-004).
 
     A query projection from the (depth-conditioned) state plus two half-width
-    key tables of $\\sqrt{N_e}$ entries each.
+    key tables of $\\sqrt{N_e}$ entries each (product keys), or $N_e$ plain keys.
     """
     e = model.experts
     q_proj = (model.d + model.depth_embed) * e.d_r
+    if not e.product_keys:  # plain keys: one d_r-wide key per expert (ADR-096 §6)
+        return q_proj + e.n_e * e.d_r
     keys = 2 * math.isqrt(_ceil_square(e.n_e)) * (e.d_r // 2)
     return q_proj + keys
 

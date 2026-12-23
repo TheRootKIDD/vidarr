@@ -47,6 +47,9 @@ class LossOut:
     router_aux: Tensor
     ponder: Tensor
     metrics: dict[str, float]
+    # `loss(..., loss_mask=)`: (summed main-head CE over the masked-in targets, their count);
+    # the held-out de-duplicated figure (ADR-095). None otherwise
+    masked: tuple[Tensor, Tensor] | None = None
 
 
 class BigMoE(nn.Module):
@@ -312,10 +315,13 @@ class BigMoE(nn.Module):
         generator: torch.Generator | None = None,
         q_target: Tensor | None = None,
         neighbours: Tensor | None = None,
+        loss_mask: Tensor | None = None,
     ) -> LossOut:
         """tokens [B, T+1]: positions 0..T-1 are inputs, the last is the final target.
         `q_target` [B, T, 2] (L8q, ADR-055): the teacher's PQ code per input position.
-        `neighbours` (L8b, ADR-057): per-boundary table rows of the inputs, else computed."""
+        `neighbours` (L8b, ADR-057): per-boundary table rows of the inputs, else computed.
+        `loss_mask` [B, T] bool (evaluation, ADR-095): also return the main head's summed CE over
+        the targets marked True and their count (`LossOut.masked`); `main` is unchanged."""
         inp = tokens[:, :-1]
         routers = [m for m in self.modules() if getattr(m, "eqb", False)]
         moes = [m for m in self.modules() if hasattr(m, "call_loads")]
@@ -330,7 +336,11 @@ class BigMoE(nn.Module):
                 rt.eqb_record = False
             for mo in moes:
                 mo.record_loads = False
-        main = self._chunked_ce(h, tokens[:, 1:])
+        masked = None
+        if loss_mask is None:
+            main = self._chunked_ce(h, tokens[:, 1:])
+        else:
+            main, masked = self._chunked_ce_masked(h, tokens[:, 1:], loss_mask)
         metrics: dict[str, float] = {}
         if self.mtp is not None:
             # heads 2..m read the same hidden state; targets x_{t+j}, j >= 2, from `tokens`
@@ -352,7 +362,7 @@ class BigMoE(nn.Module):
             h = self.cfg.attention.heads
             metrics["g_zero_frac"] = float(zs[:h].mean())
             metrics["g_vskip_frac"] = float(zs[h:].mean())
-        return LossOut(total, main, mtp, ex.router_aux, ponder, metrics)
+        return LossOut(total, main, mtp, ex.router_aux, ponder, metrics, masked)
 
     def _chunked_ce(self, h: Tensor, targets: Tensor) -> Tensor:
         """Mean cross-entropy over the tied head without holding [B*T, V] logits for backward."""
@@ -372,6 +382,27 @@ class BigMoE(nn.Module):
             else:
                 total = total + part(hc, tc)
         return total / n
+
+    @torch.no_grad()
+    def _chunked_ce_masked(
+        self, h: Tensor, targets: Tensor, mask: Tensor
+    ) -> tuple[Tensor, tuple[Tensor, Tensor]]:
+        """Evaluation only: `_chunked_ce`'s mean (the same reduction, so the same number) and,
+        from the same logits, the summed CE over the targets where `mask` is True and their
+        count."""
+        flat_h = h.reshape(-1, h.shape[-1])
+        flat_t, flat_m = targets.reshape(-1), mask.reshape(-1).to(h.device)
+        n = flat_h.shape[0]
+        chunk = self.cfg.ce_chunk_tokens
+        total = flat_h.new_zeros((), dtype=torch.float32)
+        msum = flat_h.new_zeros((), dtype=torch.float64)
+        for i in range(0, n, chunk):
+            logits = self.head(flat_h[i : i + chunk]).float()
+            tc = flat_t[i : i + chunk]
+            total = total + F.cross_entropy(logits, tc, reduction="sum")
+            per = F.cross_entropy(logits, tc, reduction="none")
+            msum = msum + per.double()[flat_m[i : i + chunk]].sum()
+        return total / n, (msum, flat_m.sum().double())
 
     # ---- bookkeeping -----------------------------------------------------------------
     def routers(self) -> list[nn.Module]:

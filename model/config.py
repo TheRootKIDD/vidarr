@@ -104,6 +104,8 @@ class ExpertsCfg:
     d_ff: int | None = None  # derived unless overridden
     layers: int = 1  # L_e in {1, 2}
     granularity: int = 1  # g sub-experts per unit (L7): N_e*g of width d_ff/g, k*g active (ADR-047)
+    # ADR-094 (L1-fg): always-active shared experts of the routed width, beside the k routed
+    n_shared: int = 0
 
 
 @dataclass(frozen=True)
@@ -280,8 +282,9 @@ class ModelCfg:
         if self.experts.d_ff is not None:
             return self.experts.d_ff
         if self.arch == "layered":
-            # matched FLOPs to the dense block: k experts of width dense_d_ff / k
-            return _round64(self.dense_d_ff // self.router.k)
+            # matched FLOPs to the dense block: k routed (+ shared) experts of width
+            # dense_d_ff / (k + n_shared)
+            return _round64(self.dense_d_ff // (self.router.k + self.experts.n_shared))
         return self.derive_width().d_ff
 
     def derive_width(self) -> Any:
@@ -301,7 +304,11 @@ class ModelCfg:
                 window=self.attention.window,
             ),
             experts=CmExperts(
-                n_e=self.router.n_experts, k=self.router.k, d_ff=None, L_e=self.experts.layers
+                n_e=self.router.n_experts * self.experts.granularity,
+                k=self.router.k,
+                d_ff=None,
+                L_e=self.experts.layers,
+                product_keys=self.router.product_keys,  # plain keys as built (ADR-096 §6)
             ),
             mem=self.cm_memory(),
         )
@@ -313,8 +320,10 @@ class ModelCfg:
             U=self.experts.unit_width,
             s_min=self.experts.tile_min,
         )
-        # ADR-071: L8e's projection W_e (2 d^2 per token, once) comes out of the expert budget
-        engram = 2.0 * self.d * self.d if self.engram.enabled else 0.0
+        # ADR-071: L8e's projection W_e (2 d^2 per token forward, once) comes out of the expert
+        # budget, which is a training budget: 3 x 2 d^2 = 6 d^2 (ADR-096 §6; was 2 d^2, and the
+        # solved width is 896 either way)
+        engram = 6.0 * self.d * self.d if self.engram.enabled else 0.0
         return solve_d_ff(
             cm,
             self.budget_flops_per_token - engram,
@@ -450,6 +459,8 @@ class ModelCfg:
             raise ValueError("granularity must divide d_ff (ADR-047)")
         if e.layers not in (1, 2):
             raise ValueError("L_e must be 1 or 2")
+        if e.n_shared < 0 or (e.n_shared and (self.arch != "layered" or e.granularity != 1)):
+            raise NotImplementedError("shared experts are built for the layered L1-fg (ADR-094)")
         if self.mtp.m < 1:
             raise ValueError("mtp.m >= 1")
         if self.mtp.style == "sequential":
@@ -470,6 +481,7 @@ class ModelCfg:
             "expert_width": self.expert_width(),
             "sub_expert_width": self.expert_width() // self.experts.granularity,
             "n_sub_experts": self.router.n_experts * self.experts.granularity,
+            "n_shared_experts": self.experts.n_shared,
             "active_sub_experts": self.router.k * self.experts.granularity,
             "skeleton_width": self.skeleton_width,
             "tile_floor": self.tile_floor,
@@ -536,12 +548,34 @@ def medium(cfg: ModelCfg) -> ModelCfg:
 
 def ladder(step: str, **overrides: Any) -> ModelCfg:
     """The ablation ladder as configs. Each rung = previous rung + one feature."""
+    presets = _presets()
+    if step not in presets:
+        raise KeyError(f"unknown ladder step {step}; have {sorted(presets)}")
+    cfg = replace(presets[step], **overrides) if overrides else presets[step]
+    cfg.validate()
+    return cfg
+
+
+def ladder_steps() -> list[str]:
+    """Every preset name `ladder()` accepts, in definition order."""
+    return list(_presets())
+
+
+def _presets() -> dict[str, ModelCfg]:
     base = ModelCfg(arch="layered", layers=12, block_form="sequential", ff="dense")
     moe = replace(base, ff="moe", router=RouterCfg(k=2, n_experts=8, use_depth_embed=False))
     rec = ModelCfg(arch="recurrent", router=RouterCfg(k=2, n_experts=8))
     presets: dict[str, ModelCfg] = {
         "L0": base,
         "L1": moe,
+        # ADR-094: fine-grained L1 — 1 shared + 31 routed experts of width 256 (L1's 1024 / 4),
+        # top-7: active width 8 x 256 = L1's 2 x 1024, total 32 x 256 = L1's 8 x 1024
+        "L1-fg": replace(
+            base,
+            ff="moe",
+            router=RouterCfg(k=7, n_experts=31, use_depth_embed=False),
+            experts=ExpertsCfg(n_shared=1),
+        ),
         "L2": replace(moe, block_form="parallel"),
         "L3": replace(moe, block_form="parallel", mtp=MTPCfg(m=4)),
         "L3b": replace(moe, block_form="parallel", mtp=MTPCfg(m=4, curriculum="forward")),
@@ -696,8 +730,4 @@ def ladder(step: str, **overrides: Any) -> ModelCfg:
     # ADR-061: H17 at `medium` (widths 1920 / 1856)
     presets["L5-medium"] = medium(presets["L5"])
     presets["L8b-pv-medium"] = medium(presets["L8b-pv"])
-    if step not in presets:
-        raise KeyError(f"unknown ladder step {step}; have {sorted(presets)}")
-    cfg = replace(presets[step], **overrides) if overrides else presets[step]
-    cfg.validate()
-    return cfg
+    return presets

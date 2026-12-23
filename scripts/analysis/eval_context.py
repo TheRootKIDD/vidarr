@@ -15,6 +15,10 @@ Like `probe_routing`, this reads a checkpoint and never touches the training pat
 Default device is CPU so that a running queue keeps its GPUs and its throughput
 numbers; the trainer's DDP workers use one core each.
 
+`val_loss_clean` (ADR-095) scores the same windows with the targets of the held-out documents
+that are exact copies of training documents masked out (`scripts/train/heldout.py`); the full
+`val_loss` stays the record.
+
 Run: `python -m scripts.analysis.eval_context --id 134-l5d-small-s0 --context 8192`
 """
 
@@ -25,12 +29,14 @@ import json
 import time
 from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 
 from model.model import BigMoE
 from scripts.analysis.probe_routing import RESULTS_DIR, load_run
 from scripts.train.data import MemmapCorpus
+from scripts.train.heldout import CleanMasks
 
 CORPUS = "/mnt/nvme/corpus/fineweb-edu/tok-mistral32k"
 EDGES = (0, 512, 1024, 2048, 4096, 8192)
@@ -64,14 +70,21 @@ def main() -> None:
     dev = torch.device(a.device)
     run_dir = RESULTS_DIR / a.id
     model, cfg, step = load_run(run_dir, dev)
-    windows = MemmapCorpus(Path(CORPUS)).val_windows(a.context, a.max_tokens)
+    corpus = MemmapCorpus(Path(CORPUS))
+    windows = corpus.val_windows(a.context, a.max_tokens)
+    clean = CleanMasks(np.asarray(corpus.val)).windows(a.context, a.max_tokens)
     edges = [e for e in EDGES if e < a.context] + [a.context]
     sums = torch.zeros(len(edges) - 1, dtype=torch.float64)
+    clean_sum, clean_n = 0.0, 0
     t0 = time.time()
     n = 0
     for i in range(0, len(windows), a.batch):
         toks = torch.cat(windows[i : i + a.batch]).to(dev)
-        loss = token_losses(model, toks).sum(0).double()  # [T], summed over the batch
+        per = token_losses(model, toks).double()  # [B, T]
+        keep = torch.cat(clean[i : i + a.batch])
+        clean_sum += float(per[keep].sum())
+        clean_n += int(keep.sum())
+        loss = per.sum(0)  # [T], summed over the batch
         for b in range(len(edges) - 1):
             sums[b] += loss[edges[b] : edges[b + 1]].sum()
         n += toks.shape[0]
@@ -91,6 +104,8 @@ def main() -> None:
         "windows": n,
         "tokens": n * a.context,
         "val_loss": float(sums.sum() / (n * a.context)),
+        "val_loss_clean": clean_sum / max(1, clean_n),
+        "clean_tokens": clean_n,
         "buckets": {
             f"{edges[b]}-{edges[b + 1]}": float(sums[b] / (n * widths[b]))
             for b in range(len(edges) - 1)

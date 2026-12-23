@@ -62,6 +62,13 @@ class Experts:
     """$g$ — sub-experts per unit (granularity knob, H4/L7)."""
     d_r: int = 128
     """$d_r$ — router scoring dimension (product-key)."""
+    product_keys: bool = True
+    """Router keys: product keys ($2\\sqrt{N_e}$ half-keys, `docs/01 §4.4`) or plain keys
+    ($N_e$ keys of width $d_r$), which every built preset uses (`RouterCfg.product_keys` False;
+    ADR-096 §6). The default stays the spec's, so the worked examples are unchanged."""
+    n_shared: int = 0
+    """Always-active shared experts of width $d_{ff}$ beside the $k$ routed ones (L1-fg, ADR-094).
+    Counted by the as-built count and the parameter count; the width solve ignores them."""
 
 
 @dataclass(frozen=True)

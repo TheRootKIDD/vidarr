@@ -1,0 +1,162 @@
+# 225-l5-lr3e-4-screen: candidate config (ADR-094), not an experiment record; comparator `110-l5-screen`.
+# Launch: python -m scripts.train.train --rung L5 --id 225-l5-lr3e-4-screen --tokens 1e9 --micro-batch 4 --seed 0 --lr 0.0003
+# The trainer takes the rung and flags, not this file; this is what it will write to
+# experiments/225-l5-lr3e-4-screen/config.yaml (provenance added at launch).
+# As-built training FLOPs: 0.5998 GFLOP/token (costmodel/as_built.py).
+# Differences from the comparator's config.yaml (old -> new):
+#   model: 44 fields added since `110-l5-screen` ran, at the values `L5` has today
+#   model.memory_enabled: False -> (removed)
+#   train.id: '110-l5-screen' -> '225-l5-lr3e-4-screen'
+#   train.lr: 0.0006 -> 0.0003
+#   train: 2 fields added since `110-l5-screen` ran, at the values `L5` has today
+model:
+  arch: recurrent
+  d: 768
+  vocab: 32000
+  context: 2048
+  layers: 12
+  block_form: sequential
+  ff: dense
+  dense_d_ff: 2048
+  early_blocks: 2
+  final_blocks: 2
+  pred_only_final: 1
+  skeleton_d_ff: null
+  budget_flops_per_token: 600000000.0
+  attention:
+    heads: 12
+    kv_heads: 4
+    head_dim: 64
+    window: 512
+    global_source: per_iteration
+    bridge_iteration: 0
+    segment_memory_grad: stop
+    prev_segment_local: false
+    kv_share_every: 1
+    index_enabled: false
+    rope_theta: 10000.0
+    rope_scope: all
+    global_combine: one_softmax
+    global_scoring: softmax
+    schedule: []
+    k_sel: 0
+  router:
+    k: 2
+    n_experts: 8
+    d_r: 128
+    product_keys: false
+    hierarchical: false
+    balance: aux_free
+    bias_update_rate: 0.001
+    bias_load: last_call
+    aux_loss_coef: 0.001
+    use_depth_embed: true
+    segment_aux: mean
+  experts:
+    unit_width: 1
+    tile_min: 256
+    d_ff: null
+    layers: 1
+    granularity: 1
+    n_shared: 0
+  middle:
+    r_min: 2
+    r_max: 8
+    depth_embed: 64
+    per_iter_lora_rank: 0
+    shared_attention: true
+    h_every: 0
+    h_d_ff: 2048
+    input_mix: residual
+  streams:
+    two_stream: false
+    p_sees_own_context: true
+  halting:
+    mode: fixed
+    ponder_cost: 0.0
+    epsilon: 0.01
+    output: last
+    halted_kv: once
+    gate: true
+    survival: linear
+    survival_last: 0.3
+    tau_momentum: 0.99
+  mtp:
+    m: 1
+    style: independent
+    subsample: auto
+    lambdas:
+    - 1.0
+    - 0.5
+    - 0.25
+    - 0.125
+    curriculum: none
+    module_d_ff: 2048
+  numerics:
+    dtype: bf16
+    sparsity_2_4: false
+    qat_format: none
+    qat_start_frac: 0.0
+    qat_group: 64
+  memory:
+    enabled: false
+    grid: 1024
+    key_dim: 128
+    topk: 32
+    half_topk: 32
+    encoder_dim: 768
+    encoder: BAAI/bge-base-en-v1.5
+    source: wiki-20231101-lead
+    table: null
+    query_aux: null
+    keys: learned
+    mode: product_key
+    retrieval: null
+    hoist: false
+  engram:
+    enabled: false
+    rows: 2097152
+    ngrams:
+    - 2
+    - 3
+    placement: host
+    seed: 24301
+    init_std: 0.02
+  tenant_lora_rank: 0
+  checkpoint_iterations: true
+  ce_chunk_tokens: 2048
+  derived:
+    expert_width: 896
+    sub_expert_width: 896
+    n_sub_experts: 8
+    n_shared_experts: 0
+    active_sub_experts: 2
+    skeleton_width: 3072
+    tile_floor: 256
+    n_streams: 1
+train:
+  rung: L5
+  id: 225-l5-lr3e-4-screen
+  tokens: 1000000000.0
+  batch_tokens: 524288
+  micro_batch: 4
+  lr: 0.0003
+  min_lr_frac: 0.1
+  warmup_frac: 0.02
+  weight_decay: 0.1
+  betas:
+  - 0.9
+  - 0.95
+  clip: 1.0
+  seed: 0
+  r_schedule: fixed
+  eval_r: 0
+  eval_every: 100
+  eval_tokens: 2000000
+  ckpt_minutes: 30.0
+  corpus: /mnt/nvme/corpus/fineweb-edu/tok-mistral32k
+  out_dir: null
+  gpus: 0
+  resume: false
+  smoke_steps: 0
+  init_from: null

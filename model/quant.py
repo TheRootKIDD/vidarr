@@ -1,7 +1,8 @@
 """L10b′: 4-bit weight fake-quant for quality measurement (ADR-073; Ampere has no FP4).
 
 Weights of every linear in attention and in the SwiGLU FFNs (experts and skeleton) are rounded
-per group of 64 consecutive input weights, with one bf16 absmax scale per group:
+per group of `numerics.qat_group` (64 in every recorded run; `probe_quant --group`, ADR-091 §4)
+consecutive input weights, with one bf16 absmax scale per group:
 - `fp4_e2m1`: to the E2M1 grid {0, 0.5, 1, 1.5, 2, 3, 4, 6} x scale, scale = absmax / 6;
 - `int4` (eval-only side reading): asymmetric, 16 levels between the group's min and max.
 Embeddings, the tied head, norms and the router stay bf16. In training the rounding passes the

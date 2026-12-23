@@ -101,21 +101,46 @@ class BgeTeacher:
 
     @torch.no_grad()
     def encode_texts(self, texts: list[str]) -> Tensor:
-        enc = self.enc_tok.encode_batch(texts)
-        L = max(len(e.ids) for e in enc)
-        x = torch.zeros(len(enc), L, dtype=torch.long)
-        m = torch.zeros(len(enc), L, dtype=torch.long)
-        for r, e in enumerate(enc):
-            x[r, : len(e.ids)] = torch.tensor(e.ids)
-            m[r, : len(e.ids)] = 1
-        with torch.autocast("cuda", dtype=torch.float16):
-            h = self.model(
-                input_ids=x.to(self.device), attention_mask=m.to(self.device)
-            ).last_hidden_state
-        return F.normalize(h[:, 0].float(), dim=-1)
+        return encode_by_length(self.model, [e.ids for e in self.enc_tok.encode_batch(texts)])
 
     def __call__(self, ids: list[list[int]]) -> Tensor:
         return self.encode_texts(self.texts(ids))
+
+
+ENCODE_GROUP = 16  # rows per encoder call: every call has the shape [ENCODE_GROUP, length]
+
+
+@torch.no_grad()
+def encode_by_length(
+    model: torch.nn.Module, ids: list[list[int]], group: int = ENCODE_GROUP
+) -> Tensor:
+    """[N] encoder-token id lists -> [N, d_enc] L2-normalised CLS vectors, fp16 autocast.
+
+    ADR-096 §5: padding every query to the batch's longest, as before, made a query's vector
+    depend on the other queries under fp16 (rig `059`: 3 % of L8b's boundaries changed
+    neighbours between batch sizes). Here queries of equal length are encoded together, unpadded,
+    in calls of exactly `group` rows (the last call of a length filled with copies of its first
+    row). Every call of a given length then has the same shape, so the GEMMs round the same way
+    and a query's vector depends on its own tokens only."""
+    dev = next(model.parameters()).device
+    out: Tensor | None = None
+    by_len: dict[int, list[int]] = {}
+    for i, x in enumerate(ids):
+        by_len.setdefault(len(x), []).append(i)
+    for length in sorted(by_len):
+        rows_all = by_len[length]
+        for at in range(0, len(rows_all), group):
+            rows = rows_all[at : at + group]
+            batch = [ids[i] for i in rows] + [ids[rows[0]]] * (group - len(rows))
+            x = torch.tensor(batch, dtype=torch.long, device=dev)
+            with torch.autocast("cuda", dtype=torch.float16):
+                h = model(input_ids=x, attention_mask=torch.ones_like(x)).last_hidden_state
+            v = F.normalize(h[: len(rows), 0].float(), dim=-1)
+            if out is None:
+                out = torch.empty(len(ids), v.shape[-1], device=dev)
+            out[torch.tensor(rows, device=dev)] = v
+    assert out is not None, "no queries to encode"
+    return out
 
 
 def attach_encoder(model: torch.nn.Module, device: torch.device) -> None:

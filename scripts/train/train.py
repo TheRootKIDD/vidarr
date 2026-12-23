@@ -39,6 +39,7 @@ from model.model import BigMoE
 from model.sparsity import apply_fixed_24_masks, sparsity_fraction
 from scripts.bench._common import RESULTS_DIR, provenance
 from scripts.train.data import MemmapCorpus
+from scripts.train.heldout import DUP_DOCS, CleanMasks, window_starts
 
 
 @dataclass
@@ -56,6 +57,7 @@ class TrainArgs:
     clip: float = 1.0
     seed: int = 0
     r_schedule: str = "fixed"  # fixed = r_max every step; uniform = r ~ U[r_min, r_max] per step
+    eval_r: int = 0  # depth of every eval; 0 = r_max (ADR-096 §2: not the last step's sampled r)
     eval_every: int = 100
     eval_tokens: int = 2_000_000  # subset during training; full val at the end
     ckpt_minutes: float = 30.0
@@ -108,6 +110,14 @@ def load_init(
     model.load_state_dict(state["model"])
     opt.load_state_dict(state["opt"])
     return int(state["step"]), int(state["tokens"])
+
+
+def eval_depth(cfg: ModelCfg, a: TrainArgs) -> int | None:
+    """The depth every eval runs at (ADR-096 §2): `--eval-r`, else r_max, whatever depth the
+    last training step sampled under `r_schedule: uniform`; None under ACT (it halts)."""
+    if cfg.halting.mode == "act":
+        return None
+    return a.eval_r or cfg.middle.r_max
 
 
 # ---- thermals (docs/06 §7: a throttled card invalidates throughput numbers) ---------------
@@ -168,30 +178,53 @@ def evaluate(
     max_tokens: int | None,
     dev: torch.device,
     r: int | None,
+    clean: CleanMasks | None = None,
 ) -> dict[str, float]:
+    """Mean held-out loss over the first `max_tokens` of val.bin (None = all of it). With
+    `clean` (ADR-095) also `val_loss_clean`: the same windows with the targets of held-out
+    documents that are copies of training documents masked out. `val_subset` and
+    `val_windows_total` say whether this was the full set (ADR-096 §7)."""
     model.eval()
-    windows = corpus.val_windows(cfg.context, max_tokens)[rank::world]
+    all_windows = corpus.val_windows(cfg.context, max_tokens)
+    n_total = len(window_starts(len(corpus.val), cfg.context))
+    windows = all_windows[rank::world]
+    masks = clean.windows(cfg.context, max_tokens)[rank::world] if clean is not None else None
     tot = torch.zeros(3, device=dev)  # sum loss, count, sum r
+    tot_clean = torch.zeros(2, device=dev, dtype=torch.float64)  # summed CE, clean targets
     mtp_sums: dict[str, float] = {}
     for i in range(0, len(windows), 8):
         toks = torch.cat(windows[i : i + 8]).to(dev)
+        lm = torch.cat(masks[i : i + 8]).to(dev) if masks is not None else None
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            out = model.loss(toks, r=r)
+            out = model.loss(toks, r=r, loss_mask=lm)
         n = toks.shape[0]
         tot[0] += out.main.float() * n
         tot[1] += n
         tot[2] += out.metrics.get("r_mean", float("nan")) * n
+        if out.masked is not None:
+            tot_clean[0] += out.masked[0]
+            tot_clean[1] += out.masked[1]
         for k, v in out.metrics.items():
             if k.startswith(("mtp_accept", "mtp_top1")):
                 mtp_sums[k] = mtp_sums.get(k, 0.0) + v * n
     if world > 1:
         dist.all_reduce(tot)
+        dist.all_reduce(tot_clean)
         for k in sorted(mtp_sums):
             t = torch.tensor(mtp_sums[k], device=dev)
             dist.all_reduce(t)
             mtp_sums[k] = float(t)
     model.train()
-    res = {"val_loss": float(tot[0] / tot[1]), "val_windows": float(tot[1])}
+    res = {
+        "val_loss": float(tot[0] / tot[1]),
+        "val_windows": float(tot[1]),
+        # ADR-096 §7: mid-run evals score the first `eval_tokens` only; say so in every record
+        "val_windows_total": float(n_total),
+        "val_subset": float(len(all_windows) < n_total),
+    }
+    if clean is not None:
+        res["val_loss_clean"] = float(tot_clean[0] / tot_clean[1].clamp_min(1))
+        res["val_clean_targets"] = float(tot_clean[1])
     if cfg.arch == "recurrent":
         res["val_r_mean"] = float(tot[2] / tot[1])
     for k, v in mtp_sums.items():
@@ -215,6 +248,9 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
     is_main = rank == 0
 
     corpus = MemmapCorpus(Path(a.corpus))
+    # ADR-095: the held-out documents that are copies of training text, masked for the clean
+    # figure; the full val_loss stays the record
+    clean = CleanMasks(np.asarray(corpus.val)) if DUP_DOCS.exists() else None
     model = BigMoE(cfg).to(dev)
     raw = model
     if world > 1:
@@ -232,11 +268,21 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
         from scripts.train.teacher import attach_encoder
 
         attach_encoder(raw, dev)
+    ckpt_path = out / "ckpt" / "latest.pt"
     host_eng = None
     if cfg.engram.enabled and cfg.engram.placement == "host":  # L8e (ADR-071 §3)
         from scripts.train.engram_host import HostEngram
 
-        host_eng = HostEngram(cfg.engram, cfg.d, a.id, rank, world, a.seed)
+        # ADR-096 §1: on --resume / --init-from the table's master, moments and t come from the
+        # checkpoint, not a fresh initialisation
+        restore = (
+            ckpt_path.parent
+            if a.resume and ckpt_path.exists()
+            else Path(a.init_from).parent
+            if a.init_from
+            else None
+        )
+        host_eng = HostEngram(cfg.engram, cfg.d, a.id, rank, world, a.seed, restore=restore)
         raw.engram.attach_host_table(host_eng.values)
 
     accum = a.batch_tokens // (world * a.micro_batch * cfg.context)
@@ -247,7 +293,6 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
     sparsity_step = int(0.01 * total_steps) if cfg.numerics.sparsity_2_4 else None
 
     step, tokens_seen = 0, 0
-    ckpt_path = out / "ckpt" / "latest.pt"
     if a.resume and ckpt_path.exists():
         state = torch.load(ckpt_path, map_location=dev, weights_only=False)
         raw.load_state_dict(state["model"])
@@ -263,6 +308,12 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
         base_step, base_tokens = load_init(raw, opt, Path(a.init_from), dev)
         if is_main:
             print(f"init from {a.init_from}: step {base_step}, {base_tokens:,} tokens", flush=True)
+    if host_eng is not None and host_eng.restored_step not in (None, step or base_step):
+        raise RuntimeError(
+            f"L8e table state is from step {host_eng.restored_step}, the checkpoint from "
+            f"{step or base_step}: refusing to resume with a mismatched table (ADR-096 §1)"
+        )
+    r_eval = eval_depth(cfg, a)
     rng = np.random.default_rng(a.seed * 1000 + rank + (base_step + step) * 7919)
     r_rng = np.random.default_rng(a.seed + 17)
     for _ in range(step):
@@ -277,8 +328,7 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
             from model.quant import set_qat
 
             set_qat(raw, math.ceil(cfg.numerics.qat_start_frac * total_steps) <= 0)
-        r0 = None if cfg.halting.mode == "act" else cfg.middle.r_max
-        ev = evaluate(raw, corpus, cfg, rank, world, None, dev, r0)
+        ev = evaluate(raw, corpus, cfg, rank, world, None, dev, r_eval, clean)
         if is_main:
             print(
                 f"  eval step 0: val_loss {ev['val_loss']:.4f} ({int(ev['val_windows'])} windows)",
@@ -452,12 +502,14 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
                 world,
                 None if step == total_steps else a.eval_tokens,
                 dev,
-                r,
+                r_eval,
+                clean,
             )
             if is_main:
                 rec.update(ev)
                 print(
                     f"  eval step {step}: val_loss {ev['val_loss']:.4f} "
+                    f"clean {ev.get('val_loss_clean', float('nan')):.4f} "
                     f"({int(ev['val_windows'])} windows)",
                     flush=True,
                 )
@@ -482,7 +534,7 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
                     ckpt_path,
                 )
                 if host_eng is not None:
-                    host_eng.save(ckpt_path.parent)  # L8e: the trained table, for evaluation
+                    host_eng.save(ckpt_path.parent, step)  # L8e: the table and its Adam state
                 t_ckpt = time.time()
                 rec["ckpt_s"] = time.time() - t_save
             log.write(json.dumps(rec) + "\n")
@@ -504,6 +556,9 @@ def worker(rank: int, world: int, a: TrainArgs, cfg: ModelCfg, out: Path) -> Non
             "world": world,
             "accum": accum,
             "step_tokens": step_tokens,
+            # ADR-095: the full held-out loss is the record; the clean one stands beside it
+            "val_loss": final.get("val_loss"),
+            "val_loss_clean": final.get("val_loss_clean"),
         }
         (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         _write_results_md(out, a, cfg, summary)
@@ -543,6 +598,8 @@ def _write_results_md(out: Path, a: TrainArgs, cfg: ModelCfg, s: dict[str, Any])
         f"| tokens | {s['tokens'] / 1e9:.3f} B in {s['steps']} steps |",
         f"| final val loss (full held-out, {int(f.get('val_windows', 0))} windows) | "
         f"**{f.get('val_loss', float('nan')):.4f}** nats |",
+        f"| final val loss, clean (ADR-095: {int(f.get('val_clean_targets', 0)):,} targets, "
+        f"exact training duplicates masked) | {f.get('val_loss_clean', float('nan')):.4f} nats |",
         f"| final train loss (last step, main head) | {f['main']:.4f} |",
         f"| throughput (last step) | {f['tok_s']:,.0f} tokens/s aggregate |",
         f"| peak memory per GPU | {f['peak_gib']:.2f} GiB |",
@@ -562,7 +619,8 @@ def _write_results_md(out: Path, a: TrainArgs, cfg: ModelCfg, s: dict[str, Any])
     (out / "results.md").write_text("\n".join(lines))
 
 
-def main() -> None:
+def parse_args(argv: list[str] | None = None) -> tuple[TrainArgs, list[str]]:
+    """The command line as TrainArgs (every field is a flag) and the `--set` overrides."""
     ap = argparse.ArgumentParser()
     for f_ in TrainArgs.__dataclass_fields__.values():
         if f_.name in ("rung", "id"):
@@ -579,12 +637,15 @@ def main() -> None:
     ap.add_argument(
         "--set", nargs="*", default=[], help="model config overrides key=value (dotted)"
     )
-    ns = ap.parse_args()
+    ns = ap.parse_args(argv)
     d = vars(ns)
     overrides = d.pop("set")
     d["betas"] = tuple(d["betas"])
-    a = TrainArgs(**d)
+    return TrainArgs(**d), overrides
 
+
+def main() -> None:
+    a, overrides = parse_args()
     cfg = ladder(a.rung)
     if overrides:
         doc = cfg.to_dict()
@@ -598,6 +659,8 @@ def main() -> None:
         cfg = ModelCfg.from_dict(doc)
         cfg.validate()
 
+    if not 0 <= a.eval_r <= cfg.middle.r_max:
+        sys.exit(f"--eval-r must be in 0..r_max ({cfg.middle.r_max}); 0 = r_max")
     if a.init_from and (a.resume or cfg.numerics.sparsity_2_4):
         sys.exit("--init-from does not combine with --resume or the 2:4 mask schedule (ADR-088)")
     out = Path(a.out_dir) if a.out_dir else RESULTS_DIR / a.id
