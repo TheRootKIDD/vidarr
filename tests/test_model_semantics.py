@@ -35,6 +35,7 @@ from model.moe import MoE
 STEPS = [
     "L0",
     "L1",
+    "L1-fg",
     "L2",
     "L3",
     "L3b",
@@ -215,21 +216,53 @@ def test_masks() -> None:
     assert off.int().tolist() == [[1, 1, 1, 1, 0], [1, 1, 1, 1, 1]]
 
 
-@pytest.mark.parametrize("step", ["L0", "L2", "L5", "L5b", "L5c", "L5d", "L5e", "L8"])
-def test_no_future_leakage(step: str) -> None:
-    """Perturbing token t must not change hidden states at positions < t."""
+LEAK_STEPS = [
+    "L0", "L1", "L1-fg", "L2", "L5", "L5b", "L5c", "L5d", "L5e", "L5f", "L5g-fsss", "L5g-fs7",
+    "L5h-jb1", "L5h-jb2", "L5d-nope", "L9-2b", "L9-relu2", "L8", "L8e", "L8b", "L8b-pv",
+]
+
+
+def leak_cfg(step: str) -> ModelCfg:
+    """`tiny(step)`; L8e with a 256-row GPU table (the host table is the trainer's)."""
+    if step == "L8e":
+        return dc.replace(
+            tiny("L5"), engram=dc.replace(ladder("L8e").engram, rows=256, placement="gpu")
+        )
+    return tiny(step)
+
+
+@pytest.mark.parametrize("train", [False, True], ids=["eval", "train"])
+@pytest.mark.parametrize("step", LEAK_STEPS)
+def test_no_future_leakage(step: str, train: bool) -> None:
+    """Changing tokens >= t must not change hidden states at positions < t (ADR-096 §4).
+    Zero-initialised parameters (the memory's W_v, the engram's W_e, L5f's mix queries, LoRA
+    B, DepthNorm's modulation, the halting head) are set non-zero first, so a leak through a
+    branch that starts at zero is not hidden. Train mode runs with gradients on, through the
+    activation-checkpointed iterations, as the trainer does. Cut points fall inside segment 0,
+    at a segment start and mid-segment (window 16)."""
     torch.manual_seed(0)
-    cfg = tiny(step)
-    m = BigMoE(cfg).eval()
-    toks = torch.randint(0, cfg.vocab, (1, cfg.context))
-    t = 40
-    alt = toks.clone()
-    alt[0, t] = (alt[0, t] + 1) % cfg.vocab
+    cfg = leak_cfg(step)
+    m = BigMoE(cfg).train(train)
     with torch.no_grad():
-        h1, _ = m.forward_hidden(toks, r=cfg.middle.r_max)
-        h2, _ = m.forward_hidden(alt, r=cfg.middle.r_max)
-    assert torch.allclose(h1[0, :t], h2[0, :t], atol=1e-5)
-    assert not torch.allclose(h1[0, t:], h2[0, t:])
+        for p in m.parameters():
+            if p.dim() and not p.any():
+                p.normal_(0.0, 0.1)
+    g = torch.Generator().manual_seed(1)
+    toks = torch.randint(3, cfg.vocab, (2, cfg.context), generator=g)  # no EOS (id 2)
+    r = r_for(cfg)
+
+    def hidden(x: torch.Tensor) -> torch.Tensor:
+        with torch.set_grad_enabled(train):
+            h, _ = m.forward_hidden(x, r=r)
+        return h.detach()
+
+    base = hidden(toks)
+    for t in (5, 16, 40):
+        alt = toks.clone()
+        alt[:, t:] = torch.randint(3, cfg.vocab, (2, cfg.context - t), generator=g)
+        h = hidden(alt)
+        assert torch.allclose(base[:, :t], h[:, :t], atol=1e-5), (step, t)
+        assert not torch.allclose(base[:, t:], h[:, t:]), (step, t)
 
 
 def test_final_vector_global_reaches_later_segments_only() -> None:
