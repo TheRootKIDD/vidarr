@@ -194,3 +194,24 @@ def test_bge_query_encoding_under_fp16_is_batch_independent() -> None:
     same = [[101, *torch.randint(1000, 20000, (14,), generator=g).tolist(), 102] for _ in range(40)]
     mixed = same[:17] + [ids[3]] + same[17:]  # ids[3] has 16 tokens too
     assert torch.equal(encode_by_length(enc, mixed)[17], alone[3])
+
+
+# ---- ADR-091 §4: the fake-quant group size --------------------------------------------------
+@pytest.mark.parametrize("group", [16, 32, 64])
+def test_fake_quant_scales_per_group_of_the_given_size(group: int) -> None:
+    from model.quant import fake_quant, set_qat, swap_linears
+
+    w = torch.full((2, 64), 0.5)
+    w[:, 0] = 12.0  # an outlier in the first group only: its scale is 2, so 0.5 -> 0.25 -> 0
+    q = fake_quant(w, "fp4_e2m1", group)
+    assert torch.equal(q[:, 1:group], torch.zeros(2, group - 1))
+    assert torch.equal(q[:, group:], torch.full((2, 64 - group), 0.5))  # own scale: exact
+    if group > 32:
+        return  # the toy model's narrowest input (expert width 32) takes groups up to 32
+    torch.manual_seed(0)
+    m = BigMoE(tiny("L5"))
+    swapped = swap_linears(m, "fp4_e2m1", group)
+    assert swapped and all(lin.qat_group == group for lin in swapped)
+    assert set_qat(m, True) == len(swapped)
+    out = m.loss(torch.randint(3, 97, (1, 65)), r=3)
+    assert torch.isfinite(out.loss)
