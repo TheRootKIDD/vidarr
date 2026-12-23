@@ -40,6 +40,7 @@ Context: `06 §8` named FineWeb-Edu and a 32 k vocabulary; I6 said decide the to
 ### ADR-013 — Numeric thresholds and the resolvability rule
 2026-09-02 · accepted
 Context: `docs/03 §1` states thresholds as percentages of "loss"; `06 §4` puts the two-seed noise floor at 0.005–0.01 nats seed-to-seed, so nothing finer than ≈ 0.02 nats is resolvable at `small`; sizes are fixed by ADR-015/018; S0's calibration tolerance is ± 20 %. Decision — **quality (Tier A).** Every quality threshold is relative to the matched-FLOPs baseline of the same size and seed: $\Delta = \overline{L_{variant} - L_{ref}}$ over seeds on the ADR-014 held-out set, $L_{ref}$ = the L0 (dense) loss unless the step names L1; $\sigma$ = the pooled seed spread **measured from the L0 pair at `small`** and recorded in its `results.md` (it replaces the 0.005–0.01 estimate; if it exceeds 0.01 nats, every "1 %" test below needs a third seed). Percent thresholds are fractions of $L_{ref}$: "1 %" = 0.01 $L_{ref}$ (≈ 0.03 nats at $L_{ref}$ ≈ 3), "2 %" = 0.02 $L_{ref}$. **"0.5 %" thresholds (H8, H17-elsewhere, H3-FP4) are below the floor and become "no detectable regression": $\Delta \le 2\sigma$.** Verdict rule for a threshold $T$: *supports* if $\Delta \le T$; *weakens* if $\Delta > T + 2\sigma$; *silent* in between (and always silent at `screen`, one seed, unless $|\Delta| > 4\sigma$). "Matches" (H6, H12) means $|\Delta| \le 2\sigma$ in both directions. Per hypothesis: H2 $\Delta \le 0.01 L_{ref}$ and S1 per-iteration p50 latency ≥ 30 % lower with parallel branches than sequential in the same scenario; H3 quality at 2× width as stated ($\Delta \le 0.01 L_{ref}$; FP4 fake-quant on top: $\le 2\sigma$), but its *cost* is scored with the measured 2:4 factor **1.4×, not 2×** (I15): the cost-matched dense comparator is the width that 1.4× buys, and both comparisons are reported; H4, H12 $\le 0.01 L_{ref}$; H6 within $2\sigma$ at matched params and FLOPs; H7 mean $r_t \le 0.7\, r_{max}$ on held-out with $\Delta \le 0.01 L_{ref}$; H8 $\le 2\sigma$ with fabric bytes/FLOP halved in `costmodel/`; H13 greedy acceptance of heads 2/3/4 against the main head on held-out ≥ 70 / 55 / 45 % with main-head $\Delta \le 2\sigma$; H15a $\le 0.02 L_{ref}$ at 2 k, and at 8 k after the context-extension fine-tune; H15b PG-19 $\Delta \le 0.01 L_{ref}$ and needle/copy accuracy within 5 points of the un-indexed L5d at 8–32 k; H17 ARC-Easy + ARC-Challenge log-likelihood accuracy up ≥ 1 point (mean of the two) **and** knowledge-slice loss down by ≥ $2\sigma$, with held-out $\Delta \le 2\sigma$; H18 LoRA gain ≥ 0.8 × full-fine-tune gain on the same fine-tune eval at rank ≤ 4. **Systems (Tier S).** Thresholds are comparative — two scenarios in the same calibrated simulator — so systematic calibration error largely cancels; any *absolute* figure carries the ± 20 % S0 band and is reported with it. H1 cost/token ≥ 20 % lower (above the band); H5 ≤ 5 % utilisation loss vs an ideal fabric; H9 ≥ 3× fewer upper-tier bytes than random placement; **H10 $X$ = 10 %** (pooling two half-size installations gains ≥ 10 % utilisation — below that the gain is inside the calibration band); H11 ≥ 90 % expert utilisation with p99 ≤ 3× p50; H12-S the latency floor halves within 10 %; H14 throughput within 5 % of disaggregation at equal p99 TPOT; H15b-S cold hits × block bytes × throughput ≤ 0.5 $\beta_{cold}$ at the QD-16 block-size value of `local_3060` (2× headroom for the tail); H16 boolean fit at target $Z$; H18-S ≤ 5 % throughput. **Sizes** stay ADR-015/018. Consequences: `03 §1` reads "thresholds per ADR-013"; every `results.md` states $\Delta$, $\sigma$, $T$ and the verdict rule applied; a step whose $\Delta$ lands in the silent band is rerun with a third seed before anything is built on it; "0.5 %" claims of the note are downgraded to non-inferiority tests at our scale and said so in the write-up. Bears on H1–H18.
+**Amended by ADR-090–092 (2026-12-23):** every band here is applied in units of $\sigma_\Delta = \sigma\sqrt{1/n_a + 1/n_b}$; one-seed readings follow ADR-066 §1 for every hypothesis; a reading within $0.5\,\sigma_\Delta$ of a line is *indeterminate* (ADR-090). H3's FP4 line is this ADR's 4σ = 0.0119, not ADR-088 §4's +0.0178 (ADR-091). H17's ARC half was never run, so H17 reads silent (ADR-092).
 
 ### ADR-025 — Skeleton block count and width; widths re-derived
 2026-09-02 · accepted
@@ -1427,6 +1428,7 @@ Decision:
    - Under `local`, global scores are invariant to a shift of absolute positions.
 
 Consequences: 2 runs × ≈ 8.3 h (`162`: 8.28 h) plus ≈ 1 h of probes; `probe_copy.py`. ADR-063 (the default change) waits on H22 at `small`. Bears on H22, Q9; touches `01 §4.3`, `§11`.
+**Amended by ADR-090 (2026-12-23):** §1's bands are in units of $\sigma_\Delta$ ($\sqrt2\sigma$ = 0.0042 for one seed against one seed), and §1's one-seed rule applies to every hypothesis, not only to the Embla steps.
 
 ### ADR-067 — L5h as built: $\mathcal{G}$ bridged from iteration $j_b$ through its own projections, $j_b$ ∈ {1, 2, 4} plus an untied control at $j_b$ = 8; runs `184`–`187`
 2026-11-18 · accepted (the user's decision: "Accept them all, in the handoff's order"; drafted on "Do the ADRs")
@@ -1843,6 +1845,7 @@ Decision:
 Not chosen: running the pair ahead of ADR-077 to 079's pairs. They were accepted first and one of them (ADR-079) holds up ADR-064.
 
 Consequences: `03`'s H25 and L5f rows take the pair. Bears on H25, H6, ADR-072, ADR-031; next free ladder id becomes 215.
+**Amended by ADR-090 (2026-12-23):** the pair's −0.0407 sits 0.0011 (0.37 $\sigma_\Delta$) from §3's −0.0418 line, so H25 reads *at the line, indeterminate*, not weakened.
 
 ### ADR-085 — I47: ADR-062 is accepted, amended to $j_b$ = 1 — the L5d family's global cache is bridged from the first iteration; scope 2 k until the 8 k run reads
 2026-12-02 · accepted (the user's decision: "Go with your recommendations and queue them", on I46, I47 and I48; I47's recommendation (c), first half)
@@ -1884,6 +1887,7 @@ Decision:
 Not chosen: a `small` pair of the schedule on L5h at 2 k (I48 (b), ≈ 45 h): both parts are settled at 2 k and their combination is tested here where it matters more. An L5g-on-L5d arm at 8 k: a fourth run (≈ 27 h) that separates the schedule from the bridge at 8 k; it is added only if `217` weakens.
 
 Consequences: I47 and I48 close; `03` H20, H21, L5h, L5g rows updated; next free ladder id 218 after these, rig id 057. Bears on H20, H21, H15a, I33; touches ADR-037, ADR-038, ADR-070, ADR-078, ADR-085.
+**Amended by ADR-090 (2026-12-23):** §3's one-seed readings are in $\sigma_\Delta = \sqrt2\sigma$. A clause "met at one seed" is a *silent* reading (a cost inside the allowance): H21 at 8 k (+0.0030) is silent, and H15a's 8 k cost (+0.0190 against `215`, 4.5 $\sigma_\Delta$) is silent. H20's −0.0301 (7.2 $\sigma_\Delta$) still beats its comparator. §4's trigger (neither clause weakened) still holds, so I52 is unchanged.
 
 ### ADR-087 — I46: L8e's host update is partitioned across the DDP ranks; rig `055` repeats ADR-071 §4's gate; the `small` pair `218`/`219` runs only if it passes
 2026-12-02 · accepted (the user's decision: "Go with your recommendations and queue them", on I46, I47 and I48; I46's recommendation (a))
@@ -1938,6 +1942,7 @@ Decision:
 Not chosen: the from-scratch pairs now (≈ 49 h for a clause nothing depends on, when ≈ 5 h says whether they are needed). The L5 pair alone (≈ 29 h; the fallback if this draft is declined). A longer QAT window at `screen` (a new run per window, and it does not answer the question at 2.5 B tokens). Leaving the clause at `screen` (the two late arms missed by 0.002–0.005 with the gap still closing, so the `screen` reading may be a step-count effect).
 
 Consequences: one trainer path and one test on a branch; ≈ 5 h after `queue_small_15` (≈ Dec 12–13). The arm is appended QAT, not ADR-073's replaced last 2 %: the results state that, and the control carries the difference. Bears on H3 (FP4 clause); touches ADR-073, `01 §8`, L10b′.
+**Amended 2026-12-23:** §4's +0.0178 line and its middle band are withdrawn; the line is ADR-013's 0.0119, so H3's FP4 clause is weakened at `small` on L0 (+0.0176) and on L5 (+0.0191), for E2M1 in groups of 64 with a bf16 scale (ADR-091; I54 closed). §5's "data stream continued past the checkpoint's step" is not what was built: `--init-from` re-seeds the stream (`base_step·7919`), the same for both arms of a pair, so rig `057` is unaffected (ADR-096 §3; the text is corrected here, not the code).
 
 ### ADR-089 — ADR-064 accepted in reduced scope: EQB per step is the default balancer for arms with $N_e$ ≥ 128; ADR-004's bias update stays at $N_e$ = 8
 *Accepted 2026-12-07 (the user, on I50's option (a)). Amends ADR-064 and ADR-004; closes I50.*
@@ -1957,20 +1962,8 @@ Not chosen: (b) every pool size, which needs an $N_e$ = 8 `small` pair (≈ 28 h
 
 Consequences: `01 §4.4` and `01 §9`'s config comment state the split default. Bears on H26 (verdicts unchanged), ADR-004, ADR-064, ADR-069, ADR-079. Next free ADR becomes 090.
 
-## Proposed / pending
-- **ADR-028** — Unit model revisions from the author's hardware document (`docs/07 §4`): (a) two compute classes per chip — an FF core with a large array ($s_{min,ff}$ = 256–1024) and attention cores with small arrays ($s_{min,attn}$ ≈ 64), hence $\phi_{ff}$, $\phi_{attn}$ as separate scenario inputs; (b) the tile floor is a *row* floor, $N$ = $M$ × (LHS bw / RHS bw) rows per weight tile, with each token contributing 1 + $m$ rows under $m$-token speculation — the scheduler's queues count rows; (c) the reduce leg of the local fabric carries ≥ 16-bit partial sums: `02 §2` traffic becomes $b d\, b_{act} + b d\, b_{sum}$, $b_{sum}$ ≥ 2; (d) full pipelining inside the unit doubles tokens in flight and per-token latency — the Little's-law budget $Z$ of `02 §5.5` carries the factor; (e) router-based unit fabrics are ≤ 50 % link-efficient (avg. 2 hops), torus collectives 100 %: `02 §1`'s "switch" option is not equivalent to a torus; (f) the asymmetric 4×4×4 torus all-gather costs ≈ 3X/(8B) vs ≈ X/(2B) on a flat ring (our derivation from the author's algorithm) — the number S1/S3 must reproduce; (g) the failure domain is the 4-chip ring board, and a failed rail port is bypassed through torus neighbours at ¼ load (`02 §11`); (h) the replica-rounding utilisation floor $\ell / \lceil \ell \rceil$ reported beside the Little's-law model in S4. Also fills `note64.yaml` with the sourced ratios of `docs/07 §6`; absolute $\phi$, $\beta_C$, $\lambda_C$, $\nu_C$ stay placeholders (I4). Bears on H1, H5, H8, H9, H10, H11, H16; changes `02 §1, §2, §5, §11`.
-- **ADR-024** — Parallel prefill mode for long prompts (the author's "less effective mode"): (a) all segments at once with local attention only, global cache filled afterwards from context-poor final vectors; (b) pipelined segments, segment $k+1$ at iteration $j$ attending globally to segment $k$'s iteration-$j$ caches (transient per-iteration global cache during prefill, in-flight depth up to $r$ segments). Both are inference-time modes of a sequentially trained model; E-Q12 evaluates both against sequential prefill on continuation loss and TTFT (S5). If both degrade, a mixed-mode training variant becomes a later ladder step.
-- ~~**ADR-062**~~ *(proposed 2026-11-18, Embla 1 follow-ups `03 §2.1`; the handoff's "ADR-026"; **accepted 2026-12-02 by ADR-085, amended to $j_b$ = 1, scope 2 k until ADR-086 reads**)* — **Global cache source: bridged from iteration $j_b$.** If H20 holds at `small`, $\mathcal{G}$ is built from $c^{(j_b)}$ through separate bridge projections, with default $j_b = r/2$. That supersedes "final vector" as ADR-021's default while keeping one entry per token. Results decide (L5h, S5). Touches ADR-021, ADR-024 (option b with $j_b$ is the bridged prefill mode), `01 §4.3`, `02 §6`.
-- ~~**ADR-063**~~ *(proposed 2026-11-18; **withdrawn 2026-11-25 by ADR-082**: H22 weakened at `screen`)* — **Positional encoding: RoPE in the local range only, NoPE on $\mathcal{G}$**, if H22 holds (L5d-nope). *Changed at merge:* the handoff also had this ADR "make ADR-008's two-branch combination the default". NoPE does not need two branches; only L9-relu2's ReLU² normaliser does. So that consequence moves to L9-relu2, which needs ADR-008 amended for its variant before it runs. ADR-008 (one softmax, accepted 2026-10-29) is unaffected by this ADR. Touches `01 §4.3`, `§6`.
-- ~~**ADR-064**~~ *(proposed 2026-11-18; the handoff's "ADR-028"; **accepted 2026-12-07 by ADR-089 in reduced scope: $N_e$ ≥ 128 arms only, ADR-004 stays at $N_e$ = 8**)* — **Router balancing: EQB per step replaces ADR-004's bias update** if H26 holds (E-router-EQB at $N_e$ = 8 and 128); EQB per iteration is recorded as rejected, with its per-iteration histogram evidence. Touches ADR-004, `01 §4.4`.
-- **ADR-065** *(proposed 2026-11-18; the handoff's "ADR-029", **restated at merge**)* — **Knowledge-memory baseline.** The handoff's rule, that L8 (product-key memory) must beat L8e (engram) at matched parameters to stay in the design, has no L8 arm left: ADR-057 closed it at `screen`, and H17's live arm is L8b-pv (retrieval from a frozen table, with no learned memory parameters to match). Restated as two tests:
-  - L8e against L5 on held-out loss and wiki-lead, by ADR-013's bands, with the table's parameters reported but not matched.
-  - L8e + L8b-pv against L8b-pv. If the engram adds nothing beside retrieval, it stays a P16 placement measurement, not a P17 mechanism.
-
-  The parameter-matched engram-vs-product-key question is recorded as unscheduled. Touches ADR-009, ADR-057, `01 §4.6`.
-
 ### ADR-090 — Noise model: σ is one run's spread, so a difference is read against $\sigma_\Delta = \sigma\sqrt{1/n_a + 1/n_b}$; one rule for one-seed readings; readings at a line are indeterminate
-2026-12-23 · proposed (audit of 2026-12-23, rig `059`; I56)
+2026-12-23 · accepted (the user's decision: "Accept your recommendations for I56 to I60"; proposed the same day by the audit, rig `059`; I56)
 
 **Context.**
 - σ = 0.00296 is $\sqrt{\overline{d^2}/2}$ over twelve `small` pairs ($d$ = seed 1 − seed 0). That is the spread of **one run**.
@@ -2010,7 +2003,7 @@ Consequences: `01 §4.4` and `01 §9`'s config comment state the split default. 
 Bears on H3, H4, H15a, H20–H22, H25, H26.
 
 ### ADR-091 — H3's FP4 line goes back to ADR-013's: ADR-088 §4's +0.0178 is withdrawn, and H3's FP4 clause is weakened at `small` on both bases
-2026-12-23 · proposed (I57; closes I54 if accepted)
+2026-12-23 · accepted (the user's decision: "Accept your recommendations for I56 to I60"; proposed the same day by the audit, rig `059`; I54; I57; closes I54)
 
 **Context.**
 - ADR-013 gives H3's FP4 clause $T = 2\sigma$ and *weakens* above $T + 2\sigma = 4\sigma$ = 0.0119. ADR-073 read `screen` with that line.
@@ -2029,7 +2022,7 @@ Bears on H3, H4, H15a, H20–H22, H25, H26.
 Touches ADR-013, ADR-073, ADR-088. Bears on H3.
 
 ### ADR-092 — H17 at `small` is re-graded *silent*: the pre-registered test was not run, the substitute passed by less than its own seed spread, and the general-text control gained more than the knowledge clause
-2026-12-23 · proposed (I57)
+2026-12-23 · accepted (the user's decision: "Accept your recommendations for I56 to I60"; proposed the same day by the audit, rig `059`; I57)
 
 **Context.**
 - **The pre-registered test was never run.** ADR-013's H17 test is ARC-Easy + ARC-Challenge accuracy up ≥ 1 point, **and** the knowledge slice down ≥ 2σ, with held-out Δ ≤ 2σ. The ARC half was never run. No ADR drops it: ADR-053 §7 introduced wiki-lead saying "the project has none yet". ADR-059 then set the wiki-lead split after `046` had shown the seed spread.
@@ -2048,7 +2041,7 @@ Touches ADR-013, ADR-073, ADR-088. Bears on H3.
 Touches ADR-013, ADR-053, ADR-058, ADR-059. Bears on H17.
 
 ### ADR-093 — FLOPs are reported as built for every arm; the summaries lead with the recurrent design's result against dense
-2026-12-23 · proposed (I56)
+2026-12-23 · accepted (the user's decision: "Accept your recommendations for I56 to I60"; proposed the same day by the audit, rig `059`; I56)
 
 **Context.** The audit recounted every preset's training FLOPs per token (3 × forward, head excluded, attention at the keys each block actually sees).
 
@@ -2086,7 +2079,7 @@ Two small accounting errors:
 Touches ADR-025, ADR-027, ADR-029. Bears on H6, H15a, H17, H21, H24.
 
 ### ADR-094 — A fine-grained MoE baseline and a learning-rate check before H6 is read again
-2026-12-23 · proposed (I58)
+2026-12-23 · accepted (the user's decision: "Accept your recommendations for I56 to I60"; proposed the same day by the audit, rig `059`; I58)
 
 **Context.**
 - **L1 is coarse, not fine-grained.** CLAUDE.md asks for a matched-FLOPs fine-grained MoE baseline with every experiment. L1, called "fine-grained, DeepSeek-style" in `03:42`, the README and CLAUDE.md, is 8 experts, top-2, d_ff 1024, with no shared expert: coarse, Mixtral-style. `04` already noted the fine-grained baseline "is still owed".
@@ -2095,7 +2088,7 @@ Touches ADR-025, ADR-027, ADR-029. Bears on H6, H15a, H17, H21, H24.
 - **No learning-rate tuning.** Every arm has used lr 6e-4 with no sweep: a block shared across 8 iterations, a 204-expert router, a 1.6 B sparse table. Architecture gaps of 1–3 % are within what an lr mismatch can produce, so H6's "weakened" cannot tell architecture from tuning.
 - Wall-clock at `screen`: L0 ≈ 3.9 h (`116` ÷ 2.5), L1 5.6 h (`106`), L5 5.8 h (`110`), L5-pm 24.9 h (`153`).
 
-**Decision (proposed; one change per run, as the ladder requires).**
+**Decision (one change per run, as the ladder requires).**
 1. **L1-fg preset.** Twelve layers. One shared expert plus routed experts of width 256 (L1's width ÷ 4), with $k$ chosen so the active FF width equals L1's. The count is solved by `costmodel/` to L1's parameters and as-built FLOPs (ADR-093), e.g. 31 routed + 1 shared, top-7. Run one `screen` arm against `106`. If it beats L1 by > $4\sigma_\Delta$, a `small` pair follows (≈ 28 h), and H6 is re-read against it.
 2. **lr check at `screen`.** lr ∈ {3e-4, 1.2e-3} beside the existing 6e-4, for L0, L1 and L5: six runs, ≈ 31 h. L5-pm (≈ 50 h for two) runs only if L5's best lr differs from L1's. If any arm's best lr beats 6e-4 by > $4\sigma_\Delta$, no between-architecture gap is quoted beyond `screen` until it is re-read at each arm's best lr.
 3. **Cost.** ≈ 37 h of `screen`, plus ≈ 28 h if (1) triggers. Ladder ids from `220`. The dnf exclude goes back before any queue is armed (CLAUDE.md).
@@ -2107,7 +2100,7 @@ Not chosen:
 Bears on H6 and on every Tier-A architecture comparison.
 
 ### ADR-095 — Held-out de-duplication: the clean subset is scored beside the full held-out set
-2026-12-23 · proposed (I56)
+2026-12-23 · accepted (the user's decision: "Accept your recommendations for I56 to I60"; proposed the same day by the audit, rig `059`; I56)
 
 **Context.**
 - Rig `059`: 811 of the 10 000 held-out documents (8.46 % of tokens) are exact copies of training documents, and 1132 (13.7 %) match a training document's first 64 tokens. FineWeb de-duplicates within a crawl dump only, and `tokenize_fineweb.py:166-174` excludes the held-out documents by position.
@@ -2124,7 +2117,7 @@ Bears on H6 and on every Tier-A architecture comparison.
 Touches ADR-014. Bears on H24 and every Tier-A reading.
 
 ### ADR-096 — Latent defects fixed on a branch before the next queue
-2026-12-23 · proposed (I56)
+2026-12-23 · accepted (the user's decision: "Accept your recommendations for I56 to I60"; proposed the same day by the audit, rig `059`; I56)
 
 None of these changed a reported number (rig `059` and the audit's code reading).
 1. **L8e resume restarts the 1.61 B table.**
@@ -2140,6 +2133,33 @@ None of these changed a reported number (rig `059` and the audit's code reading)
 7. **Mid-run evals use the first 976 windows** (≈ 17 % of held-out). Trend tables such as `219`'s "lead still shrinking" mix them with the full final figure. Fix: log the subset in `log.jsonl`, and compare like with like in write-ups.
 
 Each item lands with a unit test where one is possible, through the usual queue gate (ruff + pytest on the merged commit).
+
+### ADR-097 — I59 and I60: H26 clause 3 carries a recorded confound; S0's calibration point (a) is a composition check, and a held-out calibration configuration comes before any S-result
+2026-12-23 · accepted (the user's decision: "Accept your recommendations for I56 to I60"; I59 option (b), I60 "yes")
+
+**Context.**
+- I59: `211`/`212` change two things against `138`/`142`. They swap ADR-004's bias controller for EQB per step, and they drop the auxiliary loss, which is applied only under `balance: aux_free` (`model/router.py:93`), so their configs' `aux_loss_coef: 0.001` is inert. The comparator's controller also balances only iteration 1's load (I43, closed on `203` at $N_e$ = 8 only). Conversely, ADR-004's "aux-loss-free" bias controller runs *with* the aux loss at 0.001.
+- I60: S0's point (a) passed only after $t_0$ (`035`) and η (`037`) were fitted on the same harness, checkpoint (`132`), key count (1792) and sequence range as the `034` measurement they repaired; without them the simulator is 2.5–10× off (`038`).
+
+**Decision.**
+1. **H26 clause 3** is recorded as "EQB per step *and no aux loss* against the bias controller *with* aux loss 0.001": the −0.0074 belongs to the two changes together. No run. ADR-089's default stands; I59's option (a), a `screen` arm at $N_e$ = 128 with the bias controller and no aux loss against `112` and `193` (≈ 6 h), is run only if a planned arm leans on EQB.
+2. Every description of ADR-004's balancer as "aux-loss-free" says it runs beside an aux loss of 0.001 (`09`, `01 §4.4` where it says otherwise).
+3. **S0 point (a)** is relabelled a *composition check*: the simulator composes separately timed parts correctly on the configuration they were timed on. It is not a calibration.
+4. Before any S-result is quoted, a **held-out calibration configuration** is predicted and committed before it is measured: one whose overheads were not timed (e.g. `138` at $N_e$ = 128, or `180` at `medium`), read against ADR-013's ± 20 %. I1/I39 (point (b)) stay as they are; no S-result is quoted meanwhile, as now.
+
+Consequences: `03 §1` (H26), `03 §5` and `09` (S0) say so. Bears on H26 and the Phase 2 exit; touches ADR-004, ADR-079, ADR-089, I43.
+
+## Proposed / pending
+- **ADR-028** — Unit model revisions from the author's hardware document (`docs/07 §4`): (a) two compute classes per chip — an FF core with a large array ($s_{min,ff}$ = 256–1024) and attention cores with small arrays ($s_{min,attn}$ ≈ 64), hence $\phi_{ff}$, $\phi_{attn}$ as separate scenario inputs; (b) the tile floor is a *row* floor, $N$ = $M$ × (LHS bw / RHS bw) rows per weight tile, with each token contributing 1 + $m$ rows under $m$-token speculation — the scheduler's queues count rows; (c) the reduce leg of the local fabric carries ≥ 16-bit partial sums: `02 §2` traffic becomes $b d\, b_{act} + b d\, b_{sum}$, $b_{sum}$ ≥ 2; (d) full pipelining inside the unit doubles tokens in flight and per-token latency — the Little's-law budget $Z$ of `02 §5.5` carries the factor; (e) router-based unit fabrics are ≤ 50 % link-efficient (avg. 2 hops), torus collectives 100 %: `02 §1`'s "switch" option is not equivalent to a torus; (f) the asymmetric 4×4×4 torus all-gather costs ≈ 3X/(8B) vs ≈ X/(2B) on a flat ring (our derivation from the author's algorithm) — the number S1/S3 must reproduce; (g) the failure domain is the 4-chip ring board, and a failed rail port is bypassed through torus neighbours at ¼ load (`02 §11`); (h) the replica-rounding utilisation floor $\ell / \lceil \ell \rceil$ reported beside the Little's-law model in S4. Also fills `note64.yaml` with the sourced ratios of `docs/07 §6`; absolute $\phi$, $\beta_C$, $\lambda_C$, $\nu_C$ stay placeholders (I4). Bears on H1, H5, H8, H9, H10, H11, H16; changes `02 §1, §2, §5, §11`.
+- **ADR-024** — Parallel prefill mode for long prompts (the author's "less effective mode"): (a) all segments at once with local attention only, global cache filled afterwards from context-poor final vectors; (b) pipelined segments, segment $k+1$ at iteration $j$ attending globally to segment $k$'s iteration-$j$ caches (transient per-iteration global cache during prefill, in-flight depth up to $r$ segments). Both are inference-time modes of a sequentially trained model; E-Q12 evaluates both against sequential prefill on continuation loss and TTFT (S5). If both degrade, a mixed-mode training variant becomes a later ladder step.
+- ~~**ADR-062**~~ *(proposed 2026-11-18, Embla 1 follow-ups `03 §2.1`; the handoff's "ADR-026"; **accepted 2026-12-02 by ADR-085, amended to $j_b$ = 1, scope 2 k until ADR-086 reads**)* — **Global cache source: bridged from iteration $j_b$.** If H20 holds at `small`, $\mathcal{G}$ is built from $c^{(j_b)}$ through separate bridge projections, with default $j_b = r/2$. That supersedes "final vector" as ADR-021's default while keeping one entry per token. Results decide (L5h, S5). Touches ADR-021, ADR-024 (option b with $j_b$ is the bridged prefill mode), `01 §4.3`, `02 §6`.
+- ~~**ADR-063**~~ *(proposed 2026-11-18; **withdrawn 2026-11-25 by ADR-082**: H22 weakened at `screen`)* — **Positional encoding: RoPE in the local range only, NoPE on $\mathcal{G}$**, if H22 holds (L5d-nope). *Changed at merge:* the handoff also had this ADR "make ADR-008's two-branch combination the default". NoPE does not need two branches; only L9-relu2's ReLU² normaliser does. So that consequence moves to L9-relu2, which needs ADR-008 amended for its variant before it runs. ADR-008 (one softmax, accepted 2026-10-29) is unaffected by this ADR. Touches `01 §4.3`, `§6`.
+- ~~**ADR-064**~~ *(proposed 2026-11-18; the handoff's "ADR-028"; **accepted 2026-12-07 by ADR-089 in reduced scope: $N_e$ ≥ 128 arms only, ADR-004 stays at $N_e$ = 8**)* — **Router balancing: EQB per step replaces ADR-004's bias update** if H26 holds (E-router-EQB at $N_e$ = 8 and 128); EQB per iteration is recorded as rejected, with its per-iteration histogram evidence. Touches ADR-004, `01 §4.4`.
+- **ADR-065** *(proposed 2026-11-18; the handoff's "ADR-029", **restated at merge**)* — **Knowledge-memory baseline.** The handoff's rule, that L8 (product-key memory) must beat L8e (engram) at matched parameters to stay in the design, has no L8 arm left: ADR-057 closed it at `screen`, and H17's live arm is L8b-pv (retrieval from a frozen table, with no learned memory parameters to match). Restated as two tests:
+  - L8e against L5 on held-out loss and wiki-lead, by ADR-013's bands, with the table's parameters reported but not matched.
+  - L8e + L8b-pv against L8b-pv. If the engram adds nothing beside retrieval, it stays a P16 placement measurement, not a P17 mechanism.
+
+  The parameter-matched engram-vs-product-key question is recorded as unscheduled. Touches ADR-009, ADR-057, `01 §4.6`.
 
 ## Open questions
 
@@ -2425,7 +2445,7 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
 - **I51** *(2026-12-07, `213`/`214`; **2026-12-07: the user took option (c): parked for the post-ladder brainstorm; no ADR, nothing queued, L5f stays a side result until then**)* **L5f beats L5 at `small` (pair 3.0341, −0.0407, 13.7σ) without meeting H25 (21.3 % of the L5–L1 gap; *weakened*, 0.0011 past the line). ADR-084 §4 makes it a candidate component for a combined arm with L5c or L5e. Should one be run?**
 - **I52** *(2026-12-11, `216`/`217`)* **H20 and H21 are both met at 8 k at one seed (`216` − `215` = −0.0301; `217` − `216` = +0.0030), so by ADR-086 §4 the `[F,S,S,S] × 2` schedule on L5h ($K_{sel}$ = 128) is the candidate for S6 and for an 8 k confirmation at the `small` budget. Should the confirmation be run, and in what form?** At 8 k a `small` run (2.5 B tokens) takes ≈ 65–70 h at the measured 10.0–10.7 k tok/s, far over `06`'s one-node-day line, so any form needs its own ADR and an explicit allowance. Options: (a) two seeds of the `217` arm and two of `216` as its comparator (≈ 270 h, about eleven days of the rig); (b) one more `screen` seed of `216` and `217` (≈ 54 h), which turns both readings into two-seed verdicts at the budget already run; (c) no further training run: the schedule goes to S6 as an input (as at 2 k) and the confirmation is decided in the post-ladder brainstorm. Recommended: (c), with (b) as the cheap way to firm up the result if the brainstorm wants it; the evals in `post_queue28/` (position split, `probe_ksel`) should be read first. Nothing is queued.
 - **I53** *(2026-12-12, `218`/`219`)* **H24's first clause is supported at `small` at two seeds (L8e pair 2.9901, −0.0846 vs the L5 pair, 28.6σ; 44 % of the L5–L1 gap; lead still shrinking). ADR-087 §6 names ADR-065's second test (L8e with L8b-pv against `178`/`179`) as the next step by its own ADR, but ADR-075 has stopped L8b-family training runs. What, if anything, follows for L8e?** Options (each by its own ADR): (a) ADR-065's second test as written: a `small` pair of L8e + L8b-pv against `178`/`179` (two runs, each slower than `218`'s 16.5 h because both memories are on; needs an ADR that amends ADR-075); (b) no further L8e run now: H24's first clause stands supported, its second clause stays without an arm, and L8e is a candidate component for the post-ladder brainstorm beside L5c, L5e and L5f (I51); (c) one L8e `medium` run against `180` (one seed, 7 B tokens) to see whether the shrinking lead survives, as L8b-pv's did not (`181`); it needs a sizing rig and a wall-clock allowance first. Recommended: (b) now, with (c) as the question worth asking in the brainstorm; (a) tests a combination with an arm whose own gain vanished at `medium`. Nothing is queued.
-- **I54** *(2026-12-12, rig `057`)* **ADR-088's reading on L0 lands in the middle band: Δ96 = +0.0176 on `116`/`117` (5.9σ), 0.0002 under the +0.0178 "weakened" line; on L5 it is +0.0191, weakened. ADR-088 §4 puts a from-scratch late-QAT `small` pair on the middle-band base to the user by its own ADR. Run it on L0?** Options: (a) the L0 pair as ADR-073 would build it (two fresh runs with FP4 fake-quant in the last 2 %, ≈ 20 h), by a new ADR; (b) no pair: record H3's FP4 clause as weakened at `small` on L5 and without a verdict on L0, and close L10b′ there; (c) a third fine-tune seed is not available (only two L0 `small` checkpoints exist). Recommended: (b). The quantised − control gap is flat from 96 to 192 steps on both bases (L0 +0.0176 → +0.0173), three times the +0.0059 the clause allows, and 0.003 larger than at `screen`; a pair could move L0 across a line it sits 0.1σ from but could not plausibly reach "supported", and FP4 is fake-quant on Ampere, so no other run depends on it. Nothing is queued.
+- **I54** *(2026-12-12, rig `057`; **closed 2026-12-23 by ADR-091: the line is ADR-013's 0.0119, so L0 reads weakened; no pair**)* **ADR-088's reading on L0 lands in the middle band: Δ96 = +0.0176 on `116`/`117` (5.9σ), 0.0002 under the +0.0178 "weakened" line; on L5 it is +0.0191, weakened. ADR-088 §4 puts a from-scratch late-QAT `small` pair on the middle-band base to the user by its own ADR. Run it on L0?** Options: (a) the L0 pair as ADR-073 would build it (two fresh runs with FP4 fake-quant in the last 2 %, ≈ 20 h), by a new ADR; (b) no pair: record H3's FP4 clause as weakened at `small` on L5 and without a verdict on L0, and close L10b′ there; (c) a third fine-tune seed is not available (only two L0 `small` checkpoints exist). Recommended: (b). The quantised − control gap is flat from 96 to 192 steps on both bases (L0 +0.0176 → +0.0173), three times the +0.0059 the clause allows, and 0.003 larger than at `screen`; a pair could move L0 across a line it sits 0.1σ from but could not plausibly reach "supported", and FP4 is fake-quant on Ampere, so no other run depends on it. Nothing is queued.
   - **What exists:** three arms beat the L5 pair at `small`, each alone: L5c −1.70 %, L5f −1.32 %, L5e −0.96 %. No two have been combined, so whether the gains add is unmeasured. L5f's lead is flat from step 2000 and its mix drifts towards a plain chain with tokens; it costs 11.6 % of throughput and 1.80 GiB.
   - **Options (each by ADR; a combined preset is new code, so `screen` first, and nothing lands on main before `queue_screen_29` ends):**
     - (a) L5f + L5c at `screen` against `110`, `198` and L5c's `screen` run: the two largest gains;
@@ -2436,19 +2456,19 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - **State:** nothing queued; no ADR drafted.
 
 - **I55** *(2026-12-14, rig `058`)* **NVIDIA driver 620.85.02 reports a clock-event bit the old driver did not: `clocks_event_reasons.reliability` (0x400), active on all four cards under load and clear at idle. What does it signify, and should the trainer record it?** It is outside the trainer's thermal mask (0x20 | 0x40) and its power-cap bit (0x4), so `n_thermal` and `n_throttled` are unchanged in meaning, and rig `058`'s step time (0.998× rig `055`'s) and SM clocks (1920–1965 MHz) show no slowdown with it set. Not known: the driver's definition of the bit, and whether it was true but unreported on 615.71. Options: (a) leave it out of the log, note it in `06 §7` (done); (b) log it as its own field (`n_reliability`) beside `n_thermal`, a small trainer change on a branch before the next queue; (c) look up the driver's release notes first. Recommended: (c), then (b) only if the bit can precede a slowdown. Nothing depends on it now.
-- **I56** *(2026-12-23, audit, rig `059`)* **Accept the audit's reporting and noise-model fixes: ADR-090 (σ_Δ, one rule for one-seed readings, readings at a line are indeterminate, and the re-gradings it lists), ADR-093 (FLOPs as built; summaries lead with L5 against dense), ADR-095 (clean subset scored beside the full set) and ADR-096 (latent defects fixed on a branch)?**
+- **I56** *(2026-12-23, audit, rig `059`; **closed 2026-12-23: the user accepted the recommendation, option (a): ADR-090, ADR-093, ADR-095 and ADR-096**)* **Accept the audit's reporting and noise-model fixes: ADR-090 (σ_Δ, one rule for one-seed readings, readings at a line are indeterminate, and the re-gradings it lists), ADR-093 (FLOPs as built; summaries lead with L5 against dense), ADR-095 (clean subset scored beside the full set) and ADR-096 (latent defects fixed on a branch)?**
   - Options:
     - (a) accept all four;
     - (b) accept the noise model for future readings only and leave past verdicts as written;
     - (c) decline.
   - Recommended: (a). ADR-090's re-gradings change wording, not runs: H22 and H15a at 8 k become silent, H21 at 8 k becomes silent, and H25 becomes indeterminate. ADR-093/095/096 change no past number.
   - Once accepted, `03 §1`, `09`, README and CLAUDE.md are brought in line (the stale facts listed in the 2026-12-23 session log go with them).
-- **I57** *(2026-12-23, audit)* **Accept ADR-091 (H3's FP4 line back to ADR-013's 0.0119, so L0 at `small` is weakened and I54 closes) and ADR-092 (H17 silent at `small`)?**
+- **I57** *(2026-12-23, audit; **closed 2026-12-23: the user accepted both, ADR-091 and ADR-092**)* **Accept ADR-091 (H3's FP4 line back to ADR-013's 0.0119, so L0 at `small` is weakened and I54 closes) and ADR-092 (H17 silent at `small`)?**
   - Both reverse verdicts the record states as current.
   - ADR-091 removes a threshold change that no ADR declared as a change.
   - ADR-092 replaces a "supported" resting on a substitute test, passed by 0.0028 with a control that gained more.
   - Recommended: accept both.
-- **I58** *(2026-12-23, audit)* **Run ADR-094's checks before the brainstorm: a fine-grained layered baseline (L1-fg) and an lr check at `screen` for L0, L1 and L5?**
+- **I58** *(2026-12-23, audit; **closed 2026-12-23: the user took option (a), ADR-094; ids from `220`, queued as `queue_screen_30` once the dnf exclude is back**)* **Run ADR-094's checks before the brainstorm: a fine-grained layered baseline (L1-fg) and an lr check at `screen` for L0, L1 and L5?**
   - Options:
     - (a) both (≈ 37 h of `screen`; a `small` L1-fg pair, ≈ 28 h, only if it beats L1);
     - (b) L1-fg only (≈ 6 h);
@@ -2456,12 +2476,12 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
     - (d) neither, and record H6 as "weakened against a coarse layered MoE at one untuned lr".
   - Recommended: (a). Every architecture verdict in the record rests on L1 being the right comparator and on 6e-4 suiting every arm, and neither has been checked.
   - Needs: the dnf exclude restored, and a preset plus `costmodel/` solve for L1-fg on a branch.
-- **I59** *(2026-12-23, audit)* **H26 clause 3 changes two things at once: `211`/`212` swap ADR-004's bias controller for EQB *and* drop the auxiliary loss (it is applied only under `balance: aux_free`, `model/router.py:93`, so the configs' `aux_loss_coef: 0.001` is inert; `212` results.md: "router aux: none"); the comparator `138`/`142`'s controller balances only iteration 1's load (I43, closed on `203` at $N_e$ = 8 only). Also, the "aux-loss-free" bias controller in `09` runs with the aux loss on.**
+- **I59** *(2026-12-23, audit; **closed 2026-12-23: the user took option (b), ADR-097 §1–2; no run**)* **H26 clause 3 changes two things at once: `211`/`212` swap ADR-004's bias controller for EQB *and* drop the auxiliary loss (it is applied only under `balance: aux_free`, `model/router.py:93`, so the configs' `aux_loss_coef: 0.001` is inert; `212` results.md: "router aux: none"); the comparator `138`/`142`'s controller balances only iteration 1's load (I43, closed on `203` at $N_e$ = 8 only). Also, the "aux-loss-free" bias controller in `09` runs with the aux loss on.**
   - Options:
     - (a) a `screen` arm at $N_e$ = 128 with the bias controller and no aux loss, against `112` and `193` (≈ 6 h);
     - (b) record the confound in H26's line, and correct `09`'s wording, with no run.
   - Recommended: (b). The effect is −0.0074 and only sets a default (ADR-089); (a) if a planned arm leans on EQB.
-- **I60** *(2026-12-23, audit)* **S0's calibration point (a) passes only after per-job overheads ($t_0$, `035`) and a batch efficiency η (`037`) were added the same day `034` missed by 2.6–12.4×. Both were timed on the same harness, checkpoint (`132`), key count (1792) and 1–256 sequence range as `034`. Without them the simulator is still 2.5–10× off (`038`). Relabel (a) as a composition check and require a held-out calibration configuration before any S-result is quoted?**
+- **I60** *(2026-12-23, audit; **closed 2026-12-23: the user said yes, ADR-097 §3–4**)* **S0's calibration point (a) passes only after per-job overheads ($t_0$, `035`) and a batch efficiency η (`037`) were added the same day `034` missed by 2.6–12.4×. Both were timed on the same harness, checkpoint (`132`), key count (1792) and 1–256 sequence range as `034`. Without them the simulator is still 2.5–10× off (`038`). Relabel (a) as a composition check and require a held-out calibration configuration before any S-result is quoted?**
   - Recommended: yes. The next calibration point should be a configuration whose overheads were not timed (e.g. `138` at $N_e$ = 128, or `180` at `medium`), predicted before it is measured.
   - I1/I39 (point (b)) stay as they are; no S-result is quoted in the meantime, as now.
 

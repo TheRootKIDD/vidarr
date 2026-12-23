@@ -13,21 +13,22 @@ Turn the 19-point note into (1) a precise architecture + systems specification, 
 
 The note is a hardware/model co-design. Most of its individual ideas have precedents; the novelty is the combination and the organizing rule behind it (expert size = one hardware unit). The project's job is to find out which combinations pay off, in what order, and where the note's claims break.
 
-## Where it stands (2026-12-13)
+## Where it stands (2026-12-23)
 
-102 finished training runs (`experiments/100`–`219`) and 56 rig measurements (`experiments/000`–`057`). `docs/09` has the digest; the short version:
+102 finished training runs (`experiments/100`–`219`) and 58 rig measurements (`experiments/000`–`059`). `docs/09` has the digest; the short version, as re-graded by the audit of 2026-12-23 (ADR-090–097):
 
 | Note's point | Result so far |
 |---|---|
+| **Design point (L5: one repeated block, 8 experts)** | **+2.64 % worse than a plain dense transformer** at `small` (two seeds), at 0.600 against dense's 0.566 GFLOP/token as built (+5.9 %); every 8-expert recurrent variant is still worse than dense, and the best (a 1.61 B-parameter n-gram table in host RAM) only ties it |
 | P2 parallel attention + FF | free in quality at two seeds (H2 supported); latency half waits on the simulator |
-| P6 one repeated middle layer | **weakened**: +1.67 % loss vs a layered MoE at matched parameters and FLOPs, two seeds (H6) |
+| P6 one repeated middle layer | **weakened**: +1.67 % loss vs a layered MoE at matched parameters, two seeds (H6), with FLOPs as built 5.9 % in the recurrent arm's favour; the layered baseline is coarse (8 experts, top-2) and no lr was tuned, so a fine-grained baseline and an lr check run next (ADR-094). With 128 experts the recurrent model beats dense by 1.24 %, at 2.2× its parameters |
 | P7 variable depth | no learned-depth arm beats a fixed depth (H7 closed silent) |
-| P7 v2 / P15 final-vector global attention | supported: +0.48 % at 2 k (two seeds), +0.76 % at 8 k (one seed) (H15a); writing the cache from iteration 1 and reading it selectively both hold at two seeds (H20, H21) |
+| P7 v2 / P15 final-vector global attention | supported at 2 k: +0.48 % (two seeds); silent at 8 k at one seed (+0.57 %) (H15a). Writing the cache from iteration 1 beats final-vector at 2 k (two seeds) and at 8 k (one seed) (H20); reading it selectively costs nothing measurable at 2 k, saves no compute as built (H21) |
 | P8 two-layer experts | weakened: +0.58 % (H8) |
 | P13 multi-token prediction from the start | weakened in three variants (H13 closed) |
-| P17 knowledge retrieval | supported at `small`, silent at `medium` (H17) |
-| P3 FP4 | weakened at `screen`, and at `small` on the recurrent model after a QAT fine-tune (+0.019); the dense baseline lands 0.0002 inside the no-verdict band (H3) |
-| Systems points (P1, P5, P9–P11, P14, P16) | simulator built and calibrated against this rig; the published calibration point is inconclusive, so nothing is quoted yet |
+| P17 knowledge retrieval | silent at `small` and `medium` (H17; the pre-registered ARC test was never run) |
+| P3 FP4 | weakened at `screen` and at `small` on both the dense and the recurrent model after a QAT fine-tune (+0.018 / +0.019), for E2M1 in groups of 64 (H3) |
+| Systems points (P1, P5, P9–P11, P14, P16) | simulator built; the rig check composes separately timed parts (not a calibration) and the published calibration point is inconclusive, so nothing is quoted yet |
 
 Hypotheses H20–H26 were added on 2026-11-18 from the Embla 1 follow-ups (`docs/03 §2.1`).
 
@@ -96,5 +97,5 @@ bigmoe/
 2. **Every claim gets a number** or an explicit "not testable at our scale" label.
 3. **`U` is a parameter, not 64.** The reference model treats the hardware unit width abstractly; 64 is one setting.
 4. **Spec before code.** Change `docs/01`/`docs/02`, log an ADR in `docs/04`, then implement.
-5. **Two baselines always:** matched-FLOPs dense, and matched-FLOPs fine-grained MoE (DeepSeek-style).
+5. **Two baselines always:** matched-FLOPs dense, and matched-FLOPs fine-grained MoE (DeepSeek-style). *L1, the layered MoE that ran as the second baseline through `219`, is coarse (8 experts, top-2); the fine-grained one is L1-fg (ADR-094).*
 6. **Budget before run.** Every experiment fits the envelope in `docs/06`: per-GPU footprint ≤ 10 GB, `screen` before `small` before `medium`, measured throughput numbers, not nominal ones.
