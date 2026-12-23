@@ -15,8 +15,8 @@ run at `screen` and `small` for most model-side points, plus two `medium` runs a
 accepted: verdicts re-graded (read every difference in $\sigma_\Delta$), FLOPs reported as
 built, the summaries lead with the design point losing 2.64 % to dense, and a fine-grained
 layered baseline plus an lr check (ADR-094) come before the brainstorm. Their code is on branch
-`audit-fixes`; `queue_screen_30` merges it and runs `220`–`226` (≈ 43 h) but is **not launched**:
-the dnf exclude must be restored first (§5). The simulator (`sim/`) is at milestone 1; its rig
+`audit-fixes`; `queue_screen_30` merged it (`72d3360`) and has been running `220`–`226`
+(≈ 45 h) since 2026-12-23 10:20, after the user restored the dnf exclude. The simulator (`sim/`) is at milestone 1; its rig
 check is a composition check, not a calibration (ADR-097), so no systems result may be quoted.
 
 ## 2. Reading order
