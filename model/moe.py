@@ -2,8 +2,9 @@
 
 `docs/01 §4.5`. The granularity knob g (L7, ADR-047) turns N_e experts of width d_ff into
 N_e*g sub-experts of width d_ff/g with k*g of them active, so active FLOPs, total
-expert params and the unit count match g = 1 (fine-grained segmentation). The loop
-over experts is deliberate (readability; N_e <= 128).
+expert params and the unit count match g = 1 (fine-grained segmentation). Shared experts
+(L1-fg, ADR-094) run on every token beside the k routed ones, with gate 1 (DeepSeekMoE).
+The loop over experts is deliberate (readability; N_e <= 128).
 """
 
 from __future__ import annotations
@@ -28,6 +29,9 @@ class MoE(nn.Module):
         )
         self.experts = nn.ModuleList(
             Expert(cfg.d, self.d_ff, cfg.experts.layers) for _ in range(self.n_experts)
+        )
+        self.shared = nn.ModuleList(  # ADR-094: always active, ungated; empty for every other rung
+            Expert(cfg.d, self.d_ff, cfg.experts.layers) for _ in range(cfg.experts.n_shared)
         )
         self.last_route: RouteResult | None = None
         # ADR-074 (I43): loads of the training forward's calls (not backward's replays)
@@ -60,4 +64,6 @@ class MoE(nn.Module):
             toks = token_of[sel]
             y = expert(flat[toks]) * gate_of[sel, None]
             out.index_add_(0, toks, y.to(out.dtype))
+        for expert in self.shared:
+            out = out + expert(flat).to(out.dtype)
         return out.view(shape), route.aux_loss

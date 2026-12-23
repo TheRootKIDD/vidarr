@@ -60,11 +60,12 @@ def moe_flops(model: Model, d_ff: int | None = None, n_streams: int | None = Non
 
 
 def router_flops(model: Model) -> float:
-    """$O(d_r \\sqrt{N_e})$ product-key scoring, plus the query projection."""
+    """The query projection plus the key scores: $O(d_r \\sqrt{N_e})$ with product keys,
+    $2 d_r N_e$ with plain keys (every built preset; ADR-096 §6)."""
     e = model.experts
     q_proj = 2 * (model.d + model.depth_embed) * e.d_r
-    scoring = 2 * e.d_r * math.isqrt(_ceil_square(e.n_e))
-    return float(q_proj + scoring)
+    n_keys = math.isqrt(_ceil_square(e.n_e)) if e.product_keys else e.n_e
+    return float(q_proj + 2 * e.d_r * n_keys)
 
 
 def memory_flops(model: Model, n_streams: int | None = None) -> float:
