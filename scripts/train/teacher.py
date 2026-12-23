@@ -107,30 +107,38 @@ class BgeTeacher:
         return self.encode_texts(self.texts(ids))
 
 
+ENCODE_GROUP = 16  # rows per encoder call: every call has the shape [ENCODE_GROUP, length]
+
+
 @torch.no_grad()
-def encode_by_length(model: torch.nn.Module, ids: list[list[int]]) -> Tensor:
+def encode_by_length(
+    model: torch.nn.Module, ids: list[list[int]], group: int = ENCODE_GROUP
+) -> Tensor:
     """[N] encoder-token id lists -> [N, d_enc] L2-normalised CLS vectors, fp16 autocast.
 
-    ADR-096 §5: queries are encoded in groups of equal length, so no query is ever padded and
-    none attends past its own tokens. Padding them to the batch's longest query, as before, made
-    a query's vector depend on the other queries under fp16 (rig `059`: 3 % of L8b's boundaries
-    changed neighbours between batch sizes). What remains is the GEMMs' shape-dependent rounding
-    across group sizes, at the fp16 level."""
+    ADR-096 §5: padding every query to the batch's longest, as before, made a query's vector
+    depend on the other queries under fp16 (rig `059`: 3 % of L8b's boundaries changed
+    neighbours between batch sizes). Here queries of equal length are encoded together, unpadded,
+    in calls of exactly `group` rows (the last call of a length filled with copies of its first
+    row). Every call of a given length then has the same shape, so the GEMMs round the same way
+    and a query's vector depends on its own tokens only."""
     dev = next(model.parameters()).device
     out: Tensor | None = None
     by_len: dict[int, list[int]] = {}
     for i, x in enumerate(ids):
         by_len.setdefault(len(x), []).append(i)
     for length in sorted(by_len):
-        rows = by_len[length]
-        x = torch.tensor([ids[i] for i in rows], dtype=torch.long, device=dev)
-        m = torch.ones_like(x)
-        with torch.autocast("cuda", dtype=torch.float16):
-            h = model(input_ids=x, attention_mask=m).last_hidden_state
-        v = F.normalize(h[:, 0].float(), dim=-1)
-        if out is None:
-            out = torch.empty(len(ids), v.shape[-1], device=dev)
-        out[torch.tensor(rows, device=dev)] = v
+        rows_all = by_len[length]
+        for at in range(0, len(rows_all), group):
+            rows = rows_all[at : at + group]
+            batch = [ids[i] for i in rows] + [ids[rows[0]]] * (group - len(rows))
+            x = torch.tensor(batch, dtype=torch.long, device=dev)
+            with torch.autocast("cuda", dtype=torch.float16):
+                h = model(input_ids=x, attention_mask=torch.ones_like(x)).last_hidden_state
+            v = F.normalize(h[: len(rows), 0].float(), dim=-1)
+            if out is None:
+                out = torch.empty(len(ids), v.shape[-1], device=dev)
+            out[torch.tensor(rows, device=dev)] = v
     assert out is not None, "no queries to encode"
     return out
 

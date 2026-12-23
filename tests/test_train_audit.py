@@ -179,14 +179,18 @@ def test_query_encoding_does_not_depend_on_the_other_queries() -> None:
     reason="needs a GPU and the table's encoder",
 )
 def test_bge_query_encoding_under_fp16_is_batch_independent() -> None:
-    """The real encoder under fp16 autocast: a query inside a batch of other-length queries
-    gets bit-identical vectors to the query alone (padding made them differ, rig `059`)."""
+    """The real encoder under fp16 autocast: a query's vector is bit-identical alone, among
+    queries of other lengths, and among 40 other queries of its own length (three calls of
+    16 rows); padding made them differ (rig `059`)."""
     from transformers import AutoModel
 
     from scripts.train.teacher import encode_by_length
 
     enc = AutoModel.from_pretrained(BGE).to("cuda").eval()
-    ids = [[101, *x, 102] for x in _queries()[:5]]  # distinct lengths
-    batch = encode_by_length(enc, ids)
+    ids = [[101, *x, 102] for x in _queries()]
     alone = torch.cat([encode_by_length(enc, [x]) for x in ids])
-    assert torch.equal(batch, alone)
+    assert torch.equal(encode_by_length(enc, ids), alone)
+    g = torch.Generator().manual_seed(5)
+    same = [[101, *torch.randint(1000, 20000, (14,), generator=g).tolist(), 102] for _ in range(40)]
+    mixed = same[:17] + [ids[3]] + same[17:]  # ids[3] has 16 tokens too
+    assert torch.equal(encode_by_length(enc, mixed)[17], alone[3])
