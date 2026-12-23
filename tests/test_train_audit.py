@@ -143,3 +143,50 @@ def test_lr_flag_is_honoured_and_scales_warmup_cosine_and_floor() -> None:
         for step in (0, 10, 37, 38, 500, 1000, 1906, 5000):
             assert lr_at(step, total, c) == pytest.approx(lr / 6e-4 * lr_at(step, total, b))
     assert lr_at(total, total, b) == pytest.approx(6e-4 * b.min_lr_frac)  # the floor
+
+
+# ---- ADR-096 §5: L8b's query encoder --------------------------------------------------------
+BGE = Path("/mnt/nvme/memory/encoder/bge-base-en-v1.5")
+
+
+def _queries() -> list[list[int]]:
+    g = torch.Generator().manual_seed(0)
+    return [torch.randint(5, 90, (n,), generator=g).tolist() for n in (9, 21, 3, 16, 6, 21)]
+
+
+def test_query_encoding_does_not_depend_on_the_other_queries() -> None:
+    """A tiny stand-in BERT: each query's vector is the same alone and inside a batch of
+    queries of other lengths, and the output keeps the input order."""
+    from transformers import BertConfig, BertModel
+
+    from scripts.train.teacher import encode_by_length
+
+    torch.manual_seed(0)
+    enc = BertModel(
+        BertConfig(vocab_size=100, hidden_size=32, num_hidden_layers=2, num_attention_heads=4,
+                   intermediate_size=64, max_position_embeddings=64)
+    ).eval()
+    ids = _queries()
+    batch = encode_by_length(enc, ids)
+    alone = torch.cat([encode_by_length(enc, [x]) for x in ids])
+    assert batch.shape == (6, 32)
+    torch.testing.assert_close(batch, alone, atol=1e-6, rtol=1e-6)
+    assert torch.allclose(batch.norm(dim=-1), torch.ones(6))
+
+
+@pytest.mark.skipif(
+    not (torch.cuda.is_available() and (BGE / "model.safetensors").exists()),
+    reason="needs a GPU and the table's encoder",
+)
+def test_bge_query_encoding_under_fp16_is_batch_independent() -> None:
+    """The real encoder under fp16 autocast: a query inside a batch of other-length queries
+    gets bit-identical vectors to the query alone (padding made them differ, rig `059`)."""
+    from transformers import AutoModel
+
+    from scripts.train.teacher import encode_by_length
+
+    enc = AutoModel.from_pretrained(BGE).to("cuda").eval()
+    ids = [[101, *x, 102] for x in _queries()[:5]]  # distinct lengths
+    batch = encode_by_length(enc, ids)
+    alone = torch.cat([encode_by_length(enc, [x]) for x in ids])
+    assert torch.equal(batch, alone)

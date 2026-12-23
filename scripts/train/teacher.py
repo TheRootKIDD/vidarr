@@ -101,21 +101,38 @@ class BgeTeacher:
 
     @torch.no_grad()
     def encode_texts(self, texts: list[str]) -> Tensor:
-        enc = self.enc_tok.encode_batch(texts)
-        L = max(len(e.ids) for e in enc)
-        x = torch.zeros(len(enc), L, dtype=torch.long)
-        m = torch.zeros(len(enc), L, dtype=torch.long)
-        for r, e in enumerate(enc):
-            x[r, : len(e.ids)] = torch.tensor(e.ids)
-            m[r, : len(e.ids)] = 1
-        with torch.autocast("cuda", dtype=torch.float16):
-            h = self.model(
-                input_ids=x.to(self.device), attention_mask=m.to(self.device)
-            ).last_hidden_state
-        return F.normalize(h[:, 0].float(), dim=-1)
+        return encode_by_length(self.model, [e.ids for e in self.enc_tok.encode_batch(texts)])
 
     def __call__(self, ids: list[list[int]]) -> Tensor:
         return self.encode_texts(self.texts(ids))
+
+
+@torch.no_grad()
+def encode_by_length(model: torch.nn.Module, ids: list[list[int]]) -> Tensor:
+    """[N] encoder-token id lists -> [N, d_enc] L2-normalised CLS vectors, fp16 autocast.
+
+    ADR-096 §5: queries are encoded in groups of equal length, so no query is ever padded and
+    none attends past its own tokens. Padding them to the batch's longest query, as before, made
+    a query's vector depend on the other queries under fp16 (rig `059`: 3 % of L8b's boundaries
+    changed neighbours between batch sizes). What remains is the GEMMs' shape-dependent rounding
+    across group sizes, at the fp16 level."""
+    dev = next(model.parameters()).device
+    out: Tensor | None = None
+    by_len: dict[int, list[int]] = {}
+    for i, x in enumerate(ids):
+        by_len.setdefault(len(x), []).append(i)
+    for length in sorted(by_len):
+        rows = by_len[length]
+        x = torch.tensor([ids[i] for i in rows], dtype=torch.long, device=dev)
+        m = torch.ones_like(x)
+        with torch.autocast("cuda", dtype=torch.float16):
+            h = model(input_ids=x, attention_mask=m).last_hidden_state
+        v = F.normalize(h[:, 0].float(), dim=-1)
+        if out is None:
+            out = torch.empty(len(ids), v.shape[-1], device=dev)
+        out[torch.tensor(rows, device=dev)] = v
+    assert out is not None, "no queries to encode"
+    return out
 
 
 def attach_encoder(model: torch.nn.Module, device: torch.device) -> None:
