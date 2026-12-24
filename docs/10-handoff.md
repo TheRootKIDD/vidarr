@@ -1,4 +1,4 @@
-# 10 — Handoff: state on 2026-12-23 and how to pick the work up
+# 10 — Handoff: state on 2026-12-24 and how to pick the work up
 
 Written for someone who has never seen the project: a later session on the same rig, or
 another researcher (or agent) on another machine. It holds what the other documents do not:
@@ -16,7 +16,7 @@ accepted: verdicts re-graded (read every difference in $\sigma_\Delta$), FLOPs r
 built, the summaries lead with the design point losing 2.64 % to dense, and a fine-grained
 layered baseline plus an lr check (ADR-094) come before the brainstorm. Their code is on branch
 `audit-fixes`; `queue_screen_30` merged it (`72d3360`) and has been running `220`–`226`
-(≈ 45 h) since 2026-12-23 10:20, after the user restored the dnf exclude. The simulator (`sim/`) is at milestone 1; its rig
+(≈ 45 h) since 2026-12-23 10:20, after the user restored the dnf exclude. **State at 2026-12-24 10:40:** `220` (L1-fg, 3.2171: silent vs L1, no `small` pair), `221` (L0 lr 3e-4, 3.5681) and `222` (L0 lr 1.2e-3, 3.2321: beats 6e-4 by 0.104, so **ADR-094 §2 is triggered** and no between-architecture gap is quoted beyond `screen` until each arm is re-read at its best lr) are written up and pushed; `223` (L1 lr 3e-4) runs, then `224` (L1 1.2e-3), `225`/`226` (L5 3e-4 / 1.2e-3); QUEUE DONE expected ≈ 2026-12-25 07:30, report in `/mnt/nvme/post_queue30/report.txt`. Owed then: write up each run, apply ADR-094 (L5-pm runs only if L5's best lr differs from L1's; L0's optimum is unbracketed at 1.2e-3, a question for the user), re-read H6 and sweep the docs, single-GPU re-score of `220` (I61) and `106` (its clean figure), remove the `../vidarr-audit` worktree; then set up Mistral 5 Nano beside Small 4 (the user asked 2026-12-23; plan in the maintainer's memory notes). The simulator (`sim/`) is at milestone 1; its rig
 check is a composition check, not a calibration (ADR-097), so no systems result may be quoted.
 
 ## 2. Reading order
