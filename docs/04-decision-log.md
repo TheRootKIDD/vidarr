@@ -2487,7 +2487,21 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - Recommended: yes. The next calibration point should be a configuration whose overheads were not timed (e.g. `138` at $N_e$ = 128, or `180` at `medium`), predicted before it is measured.
   - I1/I39 (point (b)) stay as they are; no S-result is quoted in the meantime, as now.
 
-- **I61** *(2026-12-23, branch `audit-fixes`)* **Re-scoring `130-l1-small-s0` on one GPU gives a held-out loss 1.5e-4 below its recorded final eval, with `main`'s code and with the branch alike (they agree bit for bit on the same GPU). What makes the offset?** The clean-minus-full gap (−0.005613) matches rig `059` exactly, so masking is not involved. Candidates: the trainer's DDP eval (windows split over four ranks, a different batch shape under bf16) against a single-GPU eval. It is under every line (0.05σ) and comparisons are always trainer eval against trainer eval, so no reading depends on it. Recommended: compare `220`'s recorded final eval with a single-GPU re-score once it finishes; act only if the offset varies across arms.
+- **I61** *(2026-12-23, branch `audit-fixes`; **closed 2026-12-25 by rig `060`:** the trainer's own `evaluate()` on one GPU reproduces the recorded DDP final eval of `106`, `130`, `220` and `222` to ≤ 2.1e-6, in the trainer's batch layout and in an emulated four-rank split alike, so the offset belongs to rig `059`'s `score.py` harness (batches of 4 through `token_losses`), not to DDP; no reading depends on it, no action)* **Re-scoring `130-l1-small-s0` on one GPU gives a held-out loss 1.5e-4 below its recorded final eval, with `main`'s code and with the branch alike (they agree bit for bit on the same GPU). What makes the offset?** The clean-minus-full gap (−0.005613) matches rig `059` exactly, so masking is not involved. Candidates: the trainer's DDP eval (windows split over four ranks, a different batch shape under bf16) against a single-GPU eval. It is under every line (0.05σ) and comparisons are always trainer eval against trainer eval, so no reading depends on it. Recommended: compare `220`'s recorded final eval with a single-GPU re-score once it finishes; act only if the offset varies across arms.
+
+- **I62** *(2026-12-25, `queue_screen_30`; ADR-094 §2)* **ADR-094 §2 bars quoting any between-architecture gap beyond `screen` until it is re-read at each arm's best lr. On the grid {3e-4, 6e-4, 1.2e-3} every arm (L0, L1, L5) is best at the top, 1.2e-3, and none is bracketed. What counts as "best lr" for the re-reads?** At `screen`, one seed each:
+
+  | lr | L0 dense | L1 MoE | L5 recurrent |
+  |---|---|---|---|
+  | 3e-4 | 3.5681 (`221`) | 3.4111 (`223`) | 3.5771 (`225`) |
+  | 6e-4 | 3.3358 (`100`) | 3.2048 (`106`) | 3.3328 (`110`) |
+  | 1.2e-3 | 3.2321 (`222`) | 3.1318 (`224`) | 3.2002 (`226`) |
+
+  The arms gain unequally from 6e-4 to 1.2e-3 (L0 −0.104, L1 −0.073, L5 −0.133), and the ranking moves with them: at 1.2e-3 L5 beats L0 by 0.032 (−7.6 $\sigma_\Delta$; level at 6e-4) and trails L1 by 0.068 (0.128 at 6e-4). A higher lr could move the gaps again. Also, at 6e-4 L5 was level with dense at `screen` but +2.64 % worse at `small`, so a `screen` ranking does not carry over by itself. L1 at 1.2e-3 routes less evenly (2.5× load spread against 1.2×; no dead expert); L5 does not.
+  - (a) **Bracket first:** lr 2.4e-3 at `screen` for L0, L1, L5 (three runs, ≈ 15 h: 3.9 + 5.6 + 5.7). Any arm whose 2.4e-3 beats its 1.2e-3 by > 4 $\sigma_\Delta$ (0.0168) gets 4.8e-3 as well (≈ 4–6 h each). "Best lr" is then the bracketed grid point. After that, decide the `small` re-reads by their own ADR: L0, L1 and L5 pairs at their best lr, ≈ 77 h, and L5-pm (H6) if its family's best lr differs from L1's.
+  - (b) **Take the grid's top as best:** 1.2e-3 for all three, and go straight to `small` pairs at 1.2e-3 (≈ 77 h). Faster, but the readings may still be lr-limited, which is the problem ADR-094 was written for.
+  - (c) **Nothing now:** keep ADR-094 §2's bar and take the lr question (with µP/MSSP, `05`) to the brainstorm.
+  - Recommended: (a). It costs a fifth of any `small` re-read, and at 1.2e-3 the arms are still gaining at different rates. One code-free point: an lr of 2.4e-3 may be unstable for some arm; that is a result too (the arm's best is then bracketed).
 
 ## Session log
 
@@ -3368,6 +3382,14 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-25 — `queue_screen_30` done (`220`–`226`); ADR-094 §2 triggered; rig `060` closes I61; I62 opened
+- **`220` L1-fg** 3.2171 against L1 (`106`) 3.2048: +0.0123, 2.9 $\sigma_\Delta$, silent; it does not beat L1, so no `small` pair (ADR-094 §1). Clean subset +0.0122 (rig `060` gives `106`'s clean 3.1988). Step 2.5× L1's (micro-batch 1, the 31-expert loop), 14.16 h.
+- **lr check** (`221`–`226`, `screen`, one seed each; lr 3e-4 / 1.2e-3 beside the existing 6e-4): L0 3.5681 / 3.2321, L1 3.4111 / 3.1318, L5 3.5771 / 3.2002 (6e-4: 3.3358, 3.2048, 3.3328). 3e-4 is far too low for every arm (+0.21 to +0.24). 1.2e-3 is best for every arm and beats 6e-4 by 17–32 $\sigma_\Delta$, so **ADR-094 §2 is triggered** (first by `222`, 2026-12-24). At 1.2e-3: L1 − L0 −0.1003 (−0.1310 at 6e-4), L5 − L0 −0.0319 (−0.0030), L5 − L1 +0.0684 (+0.1280). No optimum is bracketed. `222` is not code drift: `199` (L0 on 2026-11-25 code) tracks `100` to 0.0004 at step 1800.
+- **Applied (ADR-094 §2):** every between-architecture figure at `small`, `medium` and 8 k (all at lr 6e-4), ADR-093's lead line and H6 included, is marked as not quoted as a gap in CLAUDE.md, README, `03 §1` (H6) and `09`, and kept as the record at lr 6e-4; within-architecture readings at one lr are unaffected. **L5-pm does not run** (ADR-094 §2: L5's best lr on the grid equals L1's). H6 is not re-read: it is *suspended* until each arm is read at its best lr.
+- **Rig `060`** (I61): the trainer's `evaluate()` on one GPU reproduces the recorded final evals of `106`, `130`, `220`, `222` to ≤ 2.1e-6; **I61 closed**.
+- **I62** opened (what "best lr" means; recommended: bracket with lr 2.4e-3 at `screen` first). Worktree `../vidarr-audit` removed. Kernel 7.3.9-200.fc44 since 2026-12-23 (driver unchanged, 620.85.02; noted under rig `059`); the queue's throughputs match `106`/`110` (L1 50.2–50.3 k tok/s vs 50.1 k; L5 49.2–49.3 k vs 48.7 k).
+- Open with the user: I52, I53, I55, I62. Next free: ladder id 227, rig 061, ADR-098, I63.
 
 ### 2026-12-23 (later) — I56–I60 answered: ADR-090–096 accepted, ADR-097 added; verdicts re-graded across the summaries; branch `audit-fixes` built; `queue_screen_30` written, not armed (the dnf exclude is still off)
 - **The user:** "Accept your recommendations for I56 to I60". So ADR-090–096 move to Accepted; I56 (a), I57 both, I58 (a), I59 (b), I60 yes. **ADR-097** records I59 and I60 (H26's confound; S0's point (a) a composition check, a held-out configuration owed). **I54** closes by ADR-091. Amendment notes were added to ADR-013, ADR-066, ADR-084, ADR-086 and ADR-088 (incl. ADR-096 §3: `--init-from` re-seeds the stream; text corrected, not code).

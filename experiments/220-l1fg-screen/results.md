@@ -43,7 +43,7 @@ Read by ADR-066 §1 as amended by ADR-090: one seed against one seed, $\sigma_\D
 | `100` L0 (dense, $L_{ref}$) | 3.3358 | −0.1187 (−3.56 %) | −28 | beats dense |
 | `110` L5 (design point) | 3.3328 | −0.1157 | −27 | — |
 
-The clean-subset number has no comparator yet: `106` predates ADR-095. It is owed from a single-GPU re-score of `106` after the queue, beside I61's re-score of `220`.
+The clean-subset number has no comparator yet: `106` predates ADR-095. It is owed from a single-GPU re-score of `106` after the queue, beside I61's re-score of `220`. **Added 2026-12-25 (rig `060`):** `106`'s clean loss is 3.1988, so L1-fg − L1 on the clean set is +0.0122 (2.9 $\sigma_\Delta$), as on the full set; the single-GPU re-score of `220` matches its recorded eval to 2e-6 (I61 closed).
 
 Midway evals (976 windows) track `106` within noise: step 1200 3.3400 vs 3.3354.
 

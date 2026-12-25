@@ -1,0 +1,19 @@
+# Rig 060: I61's re-score (2026-12-25, after queue_screen_30's QUEUE DONE, GPUs otherwise idle).
+# Bears on no hypothesis (silent on all); it checks the evaluation instrument behind every verdict.
+# Read-only on checkpoints; no training. Code at e9b2431 (main; audit-fixes merged as 72d3360).
+environment:
+  kernel: 7.3.9-200.fc44.x86_64
+  nvidia_driver: 620.85.02
+  torch: 2.13.0+cu130
+probe:
+  script: scripts/rescore.py <device> <run>    # one process per GPU, cuda:0..3 in parallel
+  what: >-
+    the trainer's own evaluate() (scripts/train/train.py) on the final checkpoint, full held-out set
+    (5606 x 2048 windows), bf16 autocast, ADR-095 clean masks; once as world=1 (all windows on one GPU,
+    batches of 8 in order) and once as an emulated world=4 (rank r's windows[r::4] scored serially on
+    the same GPU with all_reduce disabled, the four ranks' sums combined), i.e. the trainer's DDP final
+    eval without the collective.
+  runs: [220-l1fg-screen, 106-l1-screen, 130-l1-small-s0, 222-l0-lr1.2e-3-screen]
+  output: rescore.jsonl
+wall_clock: about 14 min per run, the four in parallel (one failed first attempt: the emulated ranks
+  called all_reduce without a process group; patched, re-run)

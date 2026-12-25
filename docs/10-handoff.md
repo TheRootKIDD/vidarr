@@ -8,15 +8,22 @@ done day to day. It does not repeat results; those are in `docs/09` (digest), `d
 
 ## 1. State in one paragraph
 
-**Nothing is running.** 102 training runs (`experiments/100`–`219`) and 58 rig measurements
-(`000`–`059`) are written up, committed and pushed to both remotes. The ablation ladder has been
+**Nothing is running** (as of 2026-12-25 07:03). 109 training runs (`experiments/100`–`226`) and 59 rig measurements
+(`000`–`060`) are written up, committed and pushed to both remotes. The ablation ladder has been
 run at `screen` and `small` for most model-side points, plus two `medium` runs and five runs at
 8 k context. On 2026-12-23 an audit of the whole record (rig `059`) led to ADR-090–097, all
 accepted: verdicts re-graded (read every difference in $\sigma_\Delta$), FLOPs reported as
-built, the summaries lead with the design point losing 2.64 % to dense, and a fine-grained
-layered baseline plus an lr check (ADR-094) come before the brainstorm. Their code is on branch
-`audit-fixes`; `queue_screen_30` merged it (`72d3360`) and has been running `220`–`226`
-(≈ 45 h) since 2026-12-23 10:20, after the user restored the dnf exclude. **State at 2026-12-24 10:40:** `220` (L1-fg, 3.2171: silent vs L1, no `small` pair), `221` (L0 lr 3e-4, 3.5681) and `222` (L0 lr 1.2e-3, 3.2321: beats 6e-4 by 0.104, so **ADR-094 §2 is triggered** and no between-architecture gap is quoted beyond `screen` until each arm is re-read at its best lr) are written up and pushed; `223` (L1 lr 3e-4) runs, then `224` (L1 1.2e-3), `225`/`226` (L5 3e-4 / 1.2e-3); QUEUE DONE expected ≈ 2026-12-25 07:30, report in `/mnt/nvme/post_queue30/report.txt`. Owed then: write up each run, apply ADR-094 (L5-pm runs only if L5's best lr differs from L1's; L0's optimum is unbracketed at 1.2e-3, a question for the user), re-read H6 and sweep the docs, single-GPU re-score of `220` (I61) and `106` (its clean figure), remove the `../vidarr-audit` worktree; then set up Mistral 5 Nano beside Small 4 (the user asked 2026-12-23; plan in the maintainer's memory notes). The simulator (`sim/`) is at milestone 1; its rig
+built, and a fine-grained layered baseline plus an lr check (ADR-094) before the brainstorm.
+`queue_screen_30` ran them (`220`–`226`, 2026-12-23 10:20 to 2026-12-25 07:03): L1-fg is silent
+against L1 (`220`, no `small` pair), and the lr check found every arm (L0, L1, L5) best at lr
+1.2e-3, the top of the grid, unbracketed, gaining unequally. **ADR-094 §2 is therefore
+triggered:** every between-architecture figure at `small`, `medium` and 8 k (all at lr 6e-4),
+the lead line "L5 is 2.64 % worse than dense" and H6 included, is not quoted as a gap until
+re-read at each arm's best lr. At `screen` and 1.2e-3, L5 beats dense by 0.99 % (level at
+6e-4). **The next decision is the user's: I62** (what "best lr" means; recommended: bracket
+with lr 2.4e-3 at `screen`, ≈ 15 h). Rig `060` closed I61; the `../vidarr-audit` worktree is
+removed. Then, outside the project: set up Mistral 5 Nano beside Small 4 (the user asked
+2026-12-23; plan in the maintainer's memory notes); it must not overlap a training run. The simulator (`sim/`) is at milestone 1; its rig
 check is a composition check, not a calibration (ADR-097), so no systems result may be quoted.
 
 ## 2. Reading order
@@ -58,7 +65,7 @@ removed. **Except `audit-fixes`** (worktree `../vidarr-audit`), which waits for 
 
 ## 4. Open decisions (the user's; nothing is queued for any of them)
 
-Closed on 2026-12-23: I54 and I56–I60 (the audit; ADR-090–097 accepted).
+Closed on 2026-12-23: I54 and I56–I60 (the audit; ADR-090–097 accepted). Closed 2026-12-25: I61 (rig `060`).
 
 
 | Id | Question | Recommended |
@@ -66,7 +73,7 @@ Closed on 2026-12-23: I54 and I56–I60 (the audit; ADR-090–097 accepted).
 | **I52** | H20 beats its comparator and H21 is silent (within its allowance) at 8 k at one seed (`216`, `217`), so ADR-086 §4's trigger holds. Run an 8 k confirmation, and in what form? | no run now; take it to the brainstorm |
 | **I53** | H24's first clause is supported at `small` (L8e pair `218`/`219`, −0.0846 vs L5). What follows: ADR-065's second test (blocked by ADR-075), a `medium` run, or nothing? | nothing now; a `medium` run is the question for the brainstorm |
 | **I55** | NVIDIA driver 620.85.02 shows a `reliability` clock-event bit (0x400) on every card under load (rig `058`); it is not in `n_thermal` and the step time is unchanged. Log it in the trainer? | read the driver's release notes first; log it only if it can precede a slowdown |
-| **I61** | A single-GPU re-score of `130` sits 1.5e-4 below its recorded final eval, on `main` and on `audit-fixes` alike. What makes the offset? | re-score `220` once it finishes; act only if the offset varies by arm |
+| **I62** | ADR-094 §2 needs each arm's best lr; on {3e-4, 6e-4, 1.2e-3} L0, L1 and L5 are all best at 1.2e-3, unbracketed, gaining unequally (L5 most). What counts as "best": bracket with 2.4e-3 (and 4.8e-3 if needed) at `screen`, take 1.2e-3, or nothing now? (`docs/04` I62) | (a) bracket at `screen` first, ≈ 15 h; then the `small` re-reads by their own ADR |
 
 **Parked for the post-ladder brainstorm** (the user asked for a session over all findings
 before the next big run):
@@ -97,12 +104,9 @@ open questions is `docs/04 §Open questions`.
    10.88 s and 48.2 k, same memory and loss, so the throughput tables carry over. **Still to
    do before the next queue: put `excludepkgs=*nvidia*,akmod*` back in `/etc/dnf/dnf.conf`**
    (it is commented out). The new driver shows a `reliability` clock-event bit under load (I55).
-2. **`queue_screen_30`** (ADR-094, ≈ 43 h): restore the dnf exclude, then
-   `nohup /mnt/nvme/queue_screen_30.sh > /mnt/nvme/queue_screen_30.nohup 2>&1 &`. It merges
-   `audit-fixes`, gates, runs `220` (L1-fg vs `106`) and `221`–`226` (lr 3e-4 / 1.2e-3 on L0,
-   L1, L5), and writes `post_queue30/report.txt`. If L1-fg beats L1 by > 4 $\sigma_\Delta$, a
-   `small` pair follows by its own ADR; if any arm's best lr beats 6e-4 by > 4 $\sigma_\Delta$,
-   no between-architecture gap is quoted beyond `screen` until re-read (ADR-094 §2).
+2. ~~`queue_screen_30`~~ **done 2026-12-25** (ADR-094: `220`–`226`; ADR-094 §2 triggered; see §1
+   and `docs/04 §Session log` 2026-12-25). **I62 is next**, with the user. Before arming any
+   queue, check that `excludepkgs=*nvidia*,akmod*` is active in `/etc/dnf/dnf.conf`.
 3. **The decisions of §4**, then the brainstorm.
 4. Whatever the brainstorm selects, by its own ADR, sized by a `screen` or a sizing rig first.
 
