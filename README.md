@@ -13,16 +13,16 @@ Turn the 19-point note into (1) a precise architecture + systems specification, 
 
 The note is a hardware/model co-design. Most of its individual ideas have precedents; the novelty is the combination and the organizing rule behind it (expert size = one hardware unit). The project's job is to find out which combinations pay off, in what order, and where the note's claims break.
 
-## Where it stands (2026-12-25)
+## Where it stands (2026-12-26)
 
-102 finished training runs (`experiments/100`–`219`) and 58 rig measurements (`experiments/000`–`059`). `docs/09` has the digest; the short version, as re-graded by the audit of 2026-12-23 (ADR-090–097):
+114 finished training runs (`experiments/100`–`231`) and 59 rig measurements (`experiments/000`–`060`). `docs/09` has the digest; the short version, as re-graded by the audit of 2026-12-23 (ADR-090–097):
 
 | Note's point | Result so far |
 |---|---|
 | **Design point (L5: one repeated block, 8 experts)** | *At lr 6e-4 for every arm; not quoted as a gap until re-read at each arm's best lr (ADR-094 §2, next row).* **+2.64 % worse than a plain dense transformer** at `small` (two seeds), at 0.600 against dense's 0.566 GFLOP/token as built (+5.9 %); every 8-expert recurrent variant is still worse than dense, and the best (a 1.61 B-parameter n-gram table in host RAM) only ties it |
-| **lr check (ADR-094, `screen`, one seed each)** | every arm (dense, layered MoE, L5) does best at lr 1.2e-3, the top of the grid, and none is bracketed; they gain unequally (L5 most). At 1.2e-3, L5 beats dense by 0.99 % (level at 6e-4) and trails the layered MoE by 2.2 % (4.0 % at 6e-4); the layered MoE leads dense by 3.1 % (3.9 %). What "best lr" means for the re-reads is open (I62) |
+| **lr check (ADR-094/098, `screen`, one seed each)** | each arm's best lr, bracketed (`221`–`231`): dense 2.4e-3, layered MoE 1.2e-3, L5 2.4e-3 (4.8e-3 a near-tie). At each arm's best lr, **L5 beats dense by 0.64 %** (level at 6e-4; only 0.33 %, silent, at its tied 4.8e-3) and **trails the layered MoE by 0.79 %** (4.0 % at 6e-4); the layered MoE leads dense by 1.42 % (3.93 %). The `small` re-reads at these lrs, with L5-pm for P6, are proposed (I63), not queued |
 | P2 parallel attention + FF | free in quality at two seeds (H2 supported); latency half waits on the simulator |
-| P6 one repeated middle layer | **weakened at lr 6e-4, now suspended**: +1.67 % loss vs a layered MoE at matched parameters, two seeds (H6), with FLOPs as built 4.8 % in the recurrent arm's favour (0.601 against 0.573 GFLOP/token); the layered baseline is coarse (8 experts, top-2) and no lr was tuned, and ADR-094's checks then found the fine-grained baseline no better than L1 at `screen` and every arm's best lr above 6e-4, so this reading is **suspended** until re-read at each arm's best lr (ADR-094 §2, I62). With 128 experts the recurrent model beats dense by 1.24 %, at 2.2× its parameters |
+| P6 one repeated middle layer | **weakened at lr 6e-4, now suspended**: +1.67 % loss vs a layered MoE at matched parameters, two seeds (H6), with FLOPs as built 4.8 % in the recurrent arm's favour (0.601 against 0.573 GFLOP/token); the layered baseline is coarse (8 experts, top-2) and no lr was tuned, and ADR-094's checks then found the fine-grained baseline no better than L1 at `screen` and every arm's best lr above 6e-4, so this reading is **suspended** until re-read at each arm's best lr (ADR-094 §2; proposed at `small`: I63). With 128 experts the recurrent model beats dense by 1.24 %, at 2.2× its parameters |
 | P7 variable depth | no learned-depth arm beats a fixed depth (H7 closed silent) |
 | P7 v2 / P15 final-vector global attention | supported at 2 k: +0.48 % (two seeds); silent at 8 k at one seed (+0.57 %) (H15a). Writing the cache from iteration 1 beats final-vector at 2 k (two seeds) and at 8 k (one seed) (H20); reading it selectively costs nothing measurable at 2 k, saves no compute as built (H21) |
 | P8 two-layer experts | weakened: +0.58 % (H8) |

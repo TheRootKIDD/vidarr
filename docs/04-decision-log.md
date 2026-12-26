@@ -2519,6 +2519,22 @@ Cost units from `docs/06 §4`: one `screen` run ≈ 8 h (1 B tokens, 1 seed); on
   - (c) **Nothing now:** keep ADR-094 §2's bar and take the lr question (with µP/MSSP, `05`) to the brainstorm.
   - Recommended: (a). It costs a fifth of any `small` re-read, and at 1.2e-3 the arms are still gaining at different rates. One code-free point: an lr of 2.4e-3 may be unstable for some arm; that is a result too (the arm's best is then bracketed).
 
+- **I63** *(2026-12-26, `queue_screen_31`; ADR-098 §4; open with the user)* **Every arm's lr is now bracketed at `screen`. Which `small` re-reads run, and at which lr?** At `screen`, one seed each (`post_queue31/report.txt`):
+
+  | lr | L0 dense | L1 MoE | L5 recurrent |
+  |---|---|---|---|
+  | 6e-4 | 3.3358 (`100`) | 3.2048 (`106`) | 3.3328 (`110`) |
+  | 1.2e-3 | 3.2321 (`222`) | **3.1318** (`224`) | 3.2002 (`226`) |
+  | 2.4e-3 | **3.1768** (`227`) | 3.1711 (`228`) | **3.1564** (`229`) |
+  | 4.8e-3 | 3.4160 (`230`) | — | 3.1662 (`231`) |
+
+  Best lr: L0 2.4e-3, L1 1.2e-3, L5 2.4e-3, all bracketed. L0's and L1's neighbours are worse by more than 4 $\sigma_\Delta$. **L5's 4.8e-3 is within 4 $\sigma_\Delta$ of its 2.4e-3 (+0.0098, 2.3 $\sigma_\Delta$): a near-tie (ADR-098 §3).** Gaps at each arm's best lr: L1 − L0 −0.0450 (10.7 $\sigma_\Delta$), L5 − L0 −0.0204 (4.9 $\sigma_\Delta$), L5 − L1 +0.0246 (5.9 $\sigma_\Delta$); at 6e-4 they were −0.131, −0.003, +0.128. With L5 at 4.8e-3, L5 − L0 would be −0.0106 (2.5 $\sigma_\Delta$, silent), so L5's lead over dense depends on the tie. L5's best lr differs from L1's either way, so by ADR-094 §2 L5-pm is owed for H6. Two cautions. The optimum may shift with a 2.5× longer run (a factor-2 grid cannot resolve that). And at lr 6e-4 `screen` did not predict `small`: L5 was level with dense at `screen` but +2.64 % worse at `small`.
+  - (a) **Three pairs, then L5-pm:** L0 at 2.4e-3, L1 at 1.2e-3, L5 at 2.4e-3, two seeds each at `small` (2 × (9.8 + 14.0 + 14.3) ≈ 76 h), compared with each other and with their 6e-4 pairs (`116`/`117`, `130`/`119`, `132`/`133`). Then an L5-pm pair at L5's best lr (2 × 62 h ≈ 124 h) re-reads H6 against the L1 pair at 1.2e-3. About 200 h, or 8.4 days, in two queues, with the three pairs read before L5-pm is armed.
+  - (b) **Three pairs only (≈ 76 h):** H6 stays suspended; L5-pm goes to the brainstorm with µP/MSSP.
+  - (c) **(a) plus L5 at 4.8e-3 (+2 × 14.3 h):** resolves the near-tie at `small` instead of choosing a point now.
+  - (d) **Nothing now:** keep ADR-094 §2's bar and go to the brainstorm with the `screen` bracket as the record.
+  - Which point for L5 under (a)/(b): recommended 2.4e-3, the grid's best and the lower of the tied pair (the longer `small` run favours the lower lr if anything). Recommended overall: (a). Running the three pairs first gives every between-architecture reading at `small` one seed's spread at each arm's tuned lr, and L5-pm is armed only after they are read. L5-pm's own lr is not bracketed: it takes its family's best (ADR-098 §4), an assumption to state in the ADR. Needs its own ADR; nothing is queued.
+
 ## Session log
 
 ### 2026-09-02 — Phase 0 bootstrap and measurements
@@ -3398,6 +3414,13 @@ and an ADR first, L6c likewise; the `small` programme (L0, L1, L2, L3, L5, L5d a
 the ladder's own next step and needs no new code. The choice between "more `screen` variants" and
 "start `small`" is the user's; the case for `small` first is that every verdict so far is silent for
 want of σ, and the L0 pair at `small` is what supplies it.
+
+### 2026-12-26 — `queue_screen_31` done (`227`–`231`); every arm's lr bracketed at `screen`; I63 opened
+- **lr 2.4e-3** (ADR-098 §1, one seed each): L0 `227` 3.1768 (−0.0553 vs `222`, −13.2 $\sigma_\Delta$), L1 `228` 3.1711 (+0.0393 vs `224`, 9.4 $\sigma_\Delta$; the early routing collapse, also seen in `224`, clears about 4× slower, final load spread 8.9× against 2.5×), L5 `229` 3.1564 (−0.0438 vs `226`, −10.4 $\sigma_\Delta$; routing even).
+- **lr 4.8e-3** (ADR-098 §2, for the arms whose 2.4e-3 paid): L0 `230` 3.4160 (+0.2392 vs `227`, worse than 6e-4: a cliff above the optimum), L5 `231` 3.1662 (+0.0098 vs `229`, 2.3 $\sigma_\Delta$). No run diverged or failed; `n_thermal` 0 throughout.
+- **Best lr, bracketed:** L0 2.4e-3, L1 1.2e-3, L5 2.4e-3 with 4.8e-3 a near-tie (ADR-098 §3). **Gaps at each arm's best lr (`screen` only):** L1 − L0 −0.0450 (−1.42 %, 10.7 $\sigma_\Delta$), L5 − L0 −0.0204 (−0.64 %, 4.9 $\sigma_\Delta$), L5 − L1 +0.0246 (+0.79 %, 5.9 $\sigma_\Delta$), against −0.131, −0.003 and +0.128 at 6e-4. With L5 at 4.8e-3, L5 − L0 is −0.0106 (silent). L5's best lr ≠ L1's, so L5-pm is owed (ADR-094 §2). ADR-094 §2's bar beyond `screen` stands until the `small` re-reads.
+- **I63** opened: the `small` re-reads (recommended: L0/L1/L5 pairs at 2.4e-3 / 1.2e-3 / 2.4e-3, ≈ 76 h, then an L5-pm pair at L5's best lr, ≈ 124 h); not queued.
+- Open with the user: I63, I55, I53, I52. Next free: ladder id 232 (`232` was reserved and not used), rig 061, ADR-099, I64. Then: the Mistral 5 Nano setup beside Small 4 (the user's side task; GPUs are idle).
 
 ### 2026-12-25 — `queue_screen_30` done (`220`–`226`); ADR-094 §2 triggered; rig `060` closes I61; I62 opened
 - **`220` L1-fg** 3.2171 against L1 (`106`) 3.2048: +0.0123, 2.9 $\sigma_\Delta$, silent; it does not beat L1, so no `small` pair (ADR-094 §1). Clean subset +0.0122 (rig `060` gives `106`'s clean 3.1988). Step 2.5× L1's (micro-batch 1, the 31-expert loop), 14.16 h.
