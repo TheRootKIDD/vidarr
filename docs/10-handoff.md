@@ -26,7 +26,7 @@ near-tie). At each arm's best lr, at `screen`: L1 − L0 −0.045 (−0.131 at 6
 (−0.003), L5 − L1 +0.025 (+0.128); L5-pm is owed (L5's best lr ≠ L1's). The user chose I63 (a)
 (ADR-099, 2026-12-27): three `small` pairs at each arm's best lr, then the L5-pm pair. Rig `060` closed I61; the `../vidarr-audit` worktree is
 removed. Outside the project: set up Mistral 5 Nano beside Small 4 (the user asked
-2026-12-23; plan in the maintainer's memory notes), in the gap between `queue_small_16` and `queue_small_17`; it must not overlap a training run. The simulator (`sim/`) is at milestone 1; its rig
+2026-12-23; plan in the maintainer's memory notes), after `queue_small_17` (the user, 2026-12-29: close the experiments first); it must not overlap a training run. The simulator (`sim/`) is at milestone 1; its rig
 check is a composition check, not a calibration (ADR-097), so no systems result may be quoted.
 
 ## 2. Reading order
