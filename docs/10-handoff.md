@@ -8,7 +8,7 @@ done day to day. It does not repeat results; those are in `docs/09` (digest), `d
 
 ## 1. State in one paragraph
 
-**Running: `queue_small_16`** (ADR-099, launched 2026-12-27: the `small` pairs at each arm's best lr, `232`–`237`, then `238` L5-pm at 2.4e-3 at `screen`; ≈ 101 h; then `queue_small_17`, the L5-pm pair). As of 2026-12-26 12:52: 114 training runs (`experiments/100`–`231`) and 59 rig measurements
+**Running: `queue_small_17`** (since 2026-12-31 20:37: the L5-pm pair `239`/`240` at lr 2.4e-3, `small`, the H6 re-read; ≈ 124 h, ends ≈ 2027-01-06). As of 2026-12-31 20:34: 121 training runs (`experiments/100`–`238`) and 59 rig measurements
 (`000`–`060`) are written up, committed and pushed to both remotes. The ablation ladder has been
 run at `screen` and `small` for most model-side points, plus two `medium` runs and five runs at
 8 k context. On 2026-12-23 an audit of the whole record (rig `059`) led to ADR-090–097, all
@@ -24,7 +24,7 @@ re-read at each arm's best lr. At `screen` and 1.2e-3, L5 beats dense by 0.99 % 
 2026-12-25 11:53 to 2026-12-26 12:52) did: best lr L0 2.4e-3, L1 1.2e-3, L5 2.4e-3 (4.8e-3 a
 near-tie). At each arm's best lr, at `screen`: L1 − L0 −0.045 (−0.131 at 6e-4), L5 − L0 −0.020
 (−0.003), L5 − L1 +0.025 (+0.128); L5-pm is owed (L5's best lr ≠ L1's). The user chose I63 (a)
-(ADR-099, 2026-12-27): three `small` pairs at each arm's best lr, then the L5-pm pair. Rig `060` closed I61; the `../vidarr-audit` worktree is
+(ADR-099, 2026-12-27): three `small` pairs at each arm's best lr, then the L5-pm pair. `queue_small_16` ran them (`232`–`238`, to 2026-12-31 20:34). At `small`, at each arm's best lr: L1 − L0 −2.42 % (−3.74 % at 6e-4), L5 − L0 +1.46 % (+2.64 %), L5 − L1 +3.98 % (+6.62 %), two seeds each. These replace the 6e-4 gaps as the `small` record, and `238` (L5-pm at `screen`, 3.0524) passed ADR-099 §5's gate. Rig `060` closed I61; the `../vidarr-audit` worktree is
 removed. Outside the project: set up Mistral 5 Nano beside Small 4 (the user asked
 2026-12-23; plan in the maintainer's memory notes), after `queue_small_17` (the user, 2026-12-29: close the experiments first); it must not overlap a training run. The simulator (`sim/`) is at milestone 1; its rig
 check is a composition check, not a calibration (ADR-097), so no systems result may be quoted.
@@ -108,7 +108,7 @@ open questions is `docs/04 §Open questions`.
    do before the next queue: put `excludepkgs=*nvidia*,akmod*` back in `/etc/dnf/dnf.conf`**
    (it is commented out). The new driver shows a `reliability` clock-event bit under load (I55).
 2. ~~`queue_screen_30`~~ **done 2026-12-25** (ADR-094: `220`–`226`; ADR-094 §2 triggered; see §1
-   and `docs/04 §Session log` 2026-12-25). ~~`queue_screen_31`~~ **done 2026-12-26** (ADR-098, `227`–`231`: every arm's lr bracketed at `screen`). Then **`queue_small_16`** (ADR-099, running): the `small` pairs `232`–`237` and `238` (L5-pm at 2.4e-3, `screen`); then `queue_small_17` (L5-pm pair `239`/`240`), armed after the write-ups. Before arming any
+   and `docs/04 §Session log` 2026-12-25). ~~`queue_screen_31`~~ **done 2026-12-26** (ADR-098, `227`–`231`: every arm's lr bracketed at `screen`). ~~`queue_small_16`~~ **done 2026-12-31** (ADR-099: the `small` pairs `232`–`237` and `238`). Then **`queue_small_17`** (L5-pm pair `239`/`240`, running since 2026-12-31 20:37). At its QUEUE DONE: the H6 re-read and a docs sweep, then the Mistral 5 Nano setup (the user's side task). Before arming any
    queue, check that `excludepkgs=*nvidia*,akmod*` is active in `/etc/dnf/dnf.conf`.
 3. **The decisions of §4**, then the brainstorm.
 4. Whatever the brainstorm selects, by its own ADR, sized by a `screen` or a sizing rig first.
